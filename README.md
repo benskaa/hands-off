@@ -83,3 +83,7 @@ Turn off **Open at Login** in the menu, choose **Quit Hands Off**, and move the 
 | `Fonts/` | [Caveat](https://github.com/googlefonts/caveat) and [Reenie Beanie](https://fonts.google.com/specimen/Reenie+Beanie), both under the SIL Open Font License |
 
 The handwriting in the film is Biro Script Plus by [ingoFonts](http://www.ingofonts.com), a commercial font that is not included. If you have it installed, Hands Off uses it.
+
+## Licence
+
+The code is under the [MIT licence](LICENSE): use it, change it and share it, as long as you keep the copyright notice. The fonts have their own licence, in `Fonts/`. The film is not part of the MIT licence.
