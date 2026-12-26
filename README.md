@@ -1,6 +1,6 @@
-<a href="media/hands-off-film.mp4"><img src="media/film-preview.webp" width="100%" alt="The Hands Off film: AI agents work through the night on a Mac, until a hand reaches for the keyboard and a yellow note slams down"></a>
+<a href="https://benskaa.github.io/hands-off/"><img src="media/film-preview.webp" width="100%" alt="The Hands Off film: AI agents work through the night on a Mac, until a hand reaches for the keyboard and a yellow note slams down"></a>
 
-<p align="center"><a href="media/hands-off-film.mp4"><b>▶ Watch the film with sound</b></a> (60 seconds)</p>
+<p align="center"><a href="https://benskaa.github.io/hands-off/"><b>▶ Watch the film with sound</b></a> (60 seconds)</p>
 
 # Hands Off
 
@@ -79,6 +79,7 @@ Turn off **Open at Login** in the menu, choose **Quit Hands Off**, and move the 
 | `Sources/main.swift` | The whole app |
 | `build.sh` | Builds a universal app into `build/` |
 | `Tools/make_icon.swift` | Draws the app icon |
+| `docs/` | The film and its web page |
 | `Fonts/` | [Caveat](https://github.com/googlefonts/caveat) and [Reenie Beanie](https://fonts.google.com/specimen/Reenie+Beanie), both under the SIL Open Font License |
 
 The handwriting in the film is Biro Script Plus by [ingoFonts](http://www.ingofonts.com), a commercial font that is not included. If you have it installed, Hands Off uses it.
