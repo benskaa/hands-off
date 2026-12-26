@@ -1,0 +1,84 @@
+<a href="media/hands-off-film.mp4"><img src="media/film-preview.webp" width="100%" alt="The Hands Off film: AI agents work through the night on a Mac, until a hand reaches for the keyboard and a yellow note slams down"></a>
+
+<p align="center"><a href="media/hands-off-film.mp4"><b>▶ Watch the film with sound</b></a> (60 seconds)</p>
+
+# Hands Off
+
+**A Mac menu bar app that keeps your Mac awake, and keeps everyone else away from it.**
+
+Your AI agents, builds and renders can work without you. They only need a Mac that stays awake and that nobody touches. Press one shortcut before you walk away, and Hands Off hangs a big handwritten note over every screen: *Don't touch my computer!*
+
+**[Download the latest version](../../releases/latest)** · macOS 13 or newer · Apple silicon and Intel
+
+![Three notes: white, yellow and pink paper, each with its own handwriting and ink](media/notes.png)
+
+## Features
+
+- **A note on every screen.** It drops down from the top of each display. Clicks go through it, and it fades while the pointer is over it, so you can still use what is underneath.
+- **Stays awake.** While the note is up, the display does not sleep, the screen saver does not start and the Mac does not lock itself for being idle. Your agents keep running.
+- **One shortcut.** <kbd>⌃</kbd><kbd>⌥</kbd><kbd>⌘</kbd><kbd>H</kbd> shows and hides it from any app. You can record another one.
+- **Your words.** Write your own text. Choose from three handwriting styles, four ink colours and six papers.
+- **Fake login screen.** For people who don't read notes. See below.
+- **Opens at login**, if you want it to, and remembers whether the note was up.
+- **Small and private.** One Swift file. No account, no network access, no special permissions.
+
+<img src="media/editor.png" width="360" alt="The editor: note text, style, ink, paper and shortcut">
+
+### Fake login screen
+
+Turn on **Fake Login Screen Instead of Note**, and Hands Off covers every display with a lookalike of the macOS lock screen: your own wallpaper blurred, the clock, your name and a password field. It catches the keyboard and mouse, so nothing reaches your apps. Every password is wrong.
+
+![The fake login screen, with a clock and a password field](media/login.png)
+
+**To get out:** press the shortcut, or hold <kbd>⌥</kbd> and click the clock. If all else fails, <kbd>⌘</kbd><kbd>⌥</kbd><kbd>Esc</kbd> (Force Quit) still works.
+
+Whatever people type is thrown away. The app only counts the characters, to draw the dots.
+
+> [!IMPORTANT]
+> This stops pranks, not thieves. The Mac is **not** locked. When it matters, lock it for real with <kbd>⌃</kbd><kbd>⌘</kbd><kbd>Q</kbd>.
+
+## Install
+
+1. Download `Hands-Off.zip` from the [latest release](../../releases/latest) and unzip it.
+2. Move **Hands Off** to your **Applications** folder.
+3. Open it. macOS stops it the first time, because the app is not notarized by Apple. Click **Done**.
+4. Go to **System Settings → Privacy & Security**, scroll down and click **Open Anyway**. You only do this once.
+
+The note drops down, and a small stop sign appears in the menu bar. Everything is in its menu.
+
+Prefer to build it yourself? Then macOS has nothing to stop.
+
+### Build from source
+
+You need Apple's command line tools (`xcode-select --install`).
+
+```bash
+git clone https://github.com/benskaa/hands-off.git
+cd hands-off
+./build.sh
+open build
+```
+
+Drag **Hands Off** from the `build` folder to **Applications**.
+
+### Uninstall
+
+Turn off **Open at Login** in the menu, choose **Quit Hands Off**, and move the app to the Trash. To remove the settings too, run `defaults delete local.handsoff.note`.
+
+## Good to know
+
+- **Closing the lid still puts a MacBook to sleep.** Leave it open.
+- **Keep Awake While Showing** is on from the start. Turn it off in the menu if you only want the note.
+- On battery, the screen stays on for as long as the note is up. Plug in for long jobs.
+- If the shortcut belongs to another app, the editor says *Already in use*. Record a different one.
+
+## The code
+
+| | |
+|---|---|
+| `Sources/main.swift` | The whole app |
+| `build.sh` | Builds a universal app into `build/` |
+| `Tools/make_icon.swift` | Draws the app icon |
+| `Fonts/` | [Caveat](https://github.com/googlefonts/caveat) and [Reenie Beanie](https://fonts.google.com/specimen/Reenie+Beanie), both under the SIL Open Font License |
+
+The handwriting in the film is Biro Script Plus by [ingoFonts](http://www.ingofonts.com), a commercial font that is not included. If you have it installed, Hands Off uses it.
