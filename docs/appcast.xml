@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<rss version="2.0" xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle">
+<channel>
+<title>Hands Off</title>
+<item>
+<title>1.1</title>
+<pubDate>Sun, 27 Dec 2026 09:04:09 GMT</pubDate>
+<sparkle:version>2</sparkle:version>
+<sparkle:shortVersionString>1.1</sparkle:shortVersionString>
+<sparkle:minimumSystemVersion>13.0</sparkle:minimumSystemVersion>
+<sparkle:fullReleaseNotesLink>https://github.com/benskaa/hands-off/blob/main/CHANGELOG.md</sparkle:fullReleaseNotesLink>
+<description><![CDATA[<ul>
+<li><b>Automatic updates.</b> Hands Off looks for a new version once a day and installs it by itself, but never while the note or the fake login screen is up. Turn it off with <i>Update Automatically</i> in the menu.</li>
+<li><b>Feedback.</b> <i>Report a Bug</i> and <i>Suggest an Idea</i> are in the Help menu.</li>
+<li><b>Changelog.</b> <i>What's New</i> in the Help menu opens this page.</li>
+</ul>
+<p>If you have version 1.0, download this one by hand. After that, updates come by themselves.</p>]]></description>
+<enclosure url="https://github.com/benskaa/hands-off/releases/download/v1.1/Hands-Off.zip" length="1896651" type="application/octet-stream" sparkle:edSignature="OCJFLtU25XeLtDs/wyamO8Z8mAScS/dR+gm6WNTmABK2hRYJVhJDKflsJWxncU7K9U0LpY3BMG8UlLeBHhpECA=="/>
+</item>
+</channel>
+</rss>
