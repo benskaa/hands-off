@@ -3,19 +3,19 @@
 <channel>
 <title>Hands Off</title>
 <item>
-<title>1.1</title>
-<pubDate>Sun, 27 Dec 2026 09:04:09 GMT</pubDate>
-<sparkle:version>2</sparkle:version>
-<sparkle:shortVersionString>1.1</sparkle:shortVersionString>
+<title>1.2</title>
+<pubDate>Sun, 27 Dec 2026 10:31:21 GMT</pubDate>
+<sparkle:version>3</sparkle:version>
+<sparkle:shortVersionString>1.2</sparkle:shortVersionString>
 <sparkle:minimumSystemVersion>13.0</sparkle:minimumSystemVersion>
 <sparkle:fullReleaseNotesLink>https://github.com/benskaa/hands-off/blob/main/CHANGELOG.md</sparkle:fullReleaseNotesLink>
 <description><![CDATA[<ul>
-<li><b>Automatic updates.</b> Hands Off looks for a new version once a day and installs it by itself, but never while the note or the fake login screen is up. Turn it off with <i>Update Automatically</i> in the menu.</li>
-<li><b>Feedback.</b> <i>Report a Bug</i> and <i>Suggest an Idea</i> are in the Help menu.</li>
-<li><b>Changelog.</b> <i>What's New</i> in the Help menu opens this page.</li>
-</ul>
-<p>If you have version 1.0, download this one by hand. After that, updates come by themselves.</p>]]></description>
-<enclosure url="https://github.com/benskaa/hands-off/releases/download/v1.1/Hands-Off.zip" length="1896651" type="application/octet-stream" sparkle:edSignature="OCJFLtU25XeLtDs/wyamO8Z8mAScS/dR+gm6WNTmABK2hRYJVhJDKflsJWxncU7K9U0LpY3BMG8UlLeBHhpECA=="/>
+<li><b>While you were away.</b> If somebody tried passwords on the fake login screen, a small note tells you how many and when. Never what they typed.</li>
+<li><b>Ready-made notes.</b> Pick a common note, or <i>Back In</i> 15 minutes to 2 hours, from the menu or the editor. Your own text is kept.</li>
+<li><b>Dark screen.</b> <i>Dim Screen After a Minute</i> darkens everything except the note until somebody touches the Mac. Off from the start.</li>
+<li><b>Battery guard.</b> <i>But Not Below 20% Battery</i> lets the Mac sleep before it runs flat. Off from the start.</li>
+</ul>]]></description>
+<enclosure url="https://github.com/benskaa/hands-off/releases/download/v1.2/Hands-Off.zip" length="1974404" type="application/octet-stream" sparkle:edSignature="jvpcaT9Cq88X5fdKN+R7ohw4sa0D69Ga2GdpJ8a4rXNjWp9pK3RzsWqAF02fA3/rAAaG0kPav6Czyf8LkuUMDQ=="/>
 </item>
 </channel>
 </rss>
