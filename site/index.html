@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Hands Off: keeps your Mac awake, and everyone else away</title>
+<meta name="description" content="A free Mac menu bar app that keeps your Mac awake while your AI agents work, and keeps colleagues away with a handwritten note or a fake login screen.">
+<meta name="theme-color" content="#010103">
+<link rel="canonical" href="https://benskaa.github.io/hands-off/">
+<link rel="icon" href="icon.png">
+<meta property="og:title" content="Hands Off">
+<meta property="og:description" content="Keeps your Mac awake, and everyone else away.">
+<meta property="og:image" content="https://benskaa.github.io/hands-off/poster.jpg">
+<meta property="og:url" content="https://benskaa.github.io/hands-off/">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preload" href="fonts/title.ttf" as="font" type="font/ttf" crossorigin>
+<link rel="stylesheet" href="style.css">
+<script src="app.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#install">Skip the story, go to the install steps</a>
+<canvas id="stage" aria-hidden="true"></canvas>
+
+<header id="bar">
+  <a class="brand" href="#top"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M7.4 1h9.2L23 7.4v9.2L16.6 23H7.4L1 16.6V7.4z" fill="#e2231a" stroke="#fff" stroke-width="1.4"/><rect x="6" y="10.3" width="12" height="3.4" rx=".8" fill="#fff"/></svg>Hands Off</a>
+  <nav aria-label="Main">
+    <a class="wide" href="#install">Install</a>
+    <a class="wide" href="https://github.com/benskaa/hands-off">GitHub</a>
+    <button class="wide" type="button" data-film>Watch the launch video</button>
+    <a class="pill" href="https://github.com/benskaa/hands-off/releases/latest/download/Hands-Off.zip">Download</a>
+  </nav>
+</header>
+
+<main id="top">
+  <section data-act="hero">
+    <div class="stick hero">
+      <h1>Let your agents finish.</h1>
+      <div>
+        <p>Hands Off is a free Mac menu bar app. It keeps your Mac awake while your AI agents work, and keeps your colleagues away from the keyboard.</p>
+        <p class="actions">
+          <a class="button" href="https://github.com/benskaa/hands-off/releases/latest/download/Hands-Off.zip">Download for Mac</a>
+          <button class="button ghost" type="button" data-film><svg viewBox="0 0 12 14" width="11" height="13" aria-hidden="true"><path d="M1 1l10 6-10 6z" fill="currentColor"/></svg>Watch the launch video</button>
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <section data-act="agents"><div class="stick centre"><h2 data-letters>Your agents don't need you.</h2></div></section>
+
+  <section data-act="time"><div class="stick centre"><h2 data-letters>They need time.</h2></div></section>
+
+  <section data-act="power">
+    <div class="stick low">
+      <h2 data-letters>They need your Mac awake.</h2>
+      <div class="extra">
+        <button id="awake" class="switch" type="button" role="switch" aria-checked="true"><i></i>Keep Awake While Showing</button>
+        <p id="awake-says" role="status">Go on, turn it off.</p>
+      </div>
+    </div>
+  </section>
+
+  <section data-act="reach">
+    <div class="stick low">
+      <h2 data-letters>And they need everyone else to keep their</h2>
+      <div class="extra">
+        <button id="hit" class="keys" type="button" aria-label="Press the shortcut and stop the hand"><kbd>⌃</kbd><kbd>⌥</kbd><kbd>⌘</kbd><kbd>H</kbd></button>
+        <p>Quick, press the shortcut.</p>
+      </div>
+    </div>
+  </section>
+
+  <section data-act="slam"><div class="stick"></div></section>
+
+  <section data-act="card"><div class="stick centre"><p class="title">hands off.</p></div></section>
+
+  <section data-act="words">
+    <div class="stick beside right">
+      <div class="panel">
+        <h2>In your own words.</h2>
+        <form id="editor">
+          <label for="text">Note text</label>
+          <textarea id="text" rows="2" maxlength="90" spellcheck="false">Don't touch
+my computer!</textarea>
+          <fieldset><legend>Style</legend><div class="seg" id="style"></div></fieldset>
+          <fieldset><legend>Ink</legend><div class="dots" id="ink"></div></fieldset>
+          <fieldset><legend>Paper</legend><div class="dots square" id="paper"></div></fieldset>
+        </form>
+      </div>
+    </div>
+  </section>
+
+  <section data-act="nights">
+    <div class="stick beside left">
+      <div class="panel">
+        <h2>Stays awake.</h2>
+        <p>While the note is up, the screen stays on and the Mac does not lock itself. Leave the lid open, plug in, and go home.</p>
+      </div>
+    </div>
+  </section>
+
+  <section data-act="screens">
+    <div class="stick low spread">
+      <h2>On every screen.</h2>
+      <p>One note for each display. Clicks go through it, and it fades when you point at it, so you can still work underneath.</p>
+    </div>
+  </section>
+
+  <section data-act="locked">
+    <div class="stick beside left">
+      <div class="panel">
+        <h2>Or looks locked.</h2>
+        <p>For people who don't read notes: a fake login screen with your wallpaper and your name. Every password is wrong. Make one up and try.</p>
+        <form id="login" autocomplete="off">
+          <label class="hidden" for="guess">Made-up password</label>
+          <input id="guess" type="text" maxlength="14" placeholder="Make one up" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-1p-ignore data-lpignore="true">
+          <button type="submit" aria-label="Log in"><svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M2 8h11M8.5 3.5L13 8l-4.5 4.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        </form>
+        <p id="login-says" class="small" role="status">What you type here is not saved or sent.</p>
+      </div>
+    </div>
+  </section>
+
+  <section data-act="morning"><div class="stick high"><h2 data-letters>Come back to done.</h2></div></section>
+
+  <section data-act="logo">
+    <div class="stick end">
+      <div>
+        <p class="title">Hands Off</p>
+        <p>Free and open source. macOS 13 or newer, Apple silicon and Intel.</p>
+        <p class="actions">
+          <a class="button" href="https://github.com/benskaa/hands-off/releases/latest/download/Hands-Off.zip">Download for Mac</a>
+          <button class="button ghost" type="button" data-film><svg viewBox="0 0 12 14" width="11" height="13" aria-hidden="true"><path d="M1 1l10 6-10 6z" fill="currentColor"/></svg>Watch the launch video</button>
+        </p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<div id="install" class="paper">
+  <section>
+    <h2>How to put it up</h2>
+    <ol>
+      <li><h3>Move it in</h3><p>Unzip the download and move <b>Hands Off</b> to your <b>Applications</b> folder.</p></li>
+      <li><h3>Open it</h3><p>macOS stops it the first time, because the app is not notarized by Apple. Click <b>Done</b>.</p></li>
+      <li><h3>Let it through</h3><p>Go to <b>System Settings → Privacy &amp; Security</b>, scroll down and click <b>Open Anyway</b>. You only do this once.</p></li>
+    </ol>
+    <p>The note drops down, and a small stop sign appears in the menu bar. After that, <span class="nb"><kbd>⌃</kbd><kbd>⌥</kbd><kbd>⌘</kbd><kbd>H</kbd></span> shows and hides it from any app.</p>
+  </section>
+  <section>
+    <h2>The small print</h2>
+    <dl>
+      <div><dt>It is not a lock.</dt><dd>The note and the fake login screen stop pranks, not thieves. When it matters, press <span class="nb"><kbd>⌃</kbd><kbd>⌘</kbd><kbd>Q</kbd></span>.</dd></div>
+      <div><dt>Leave the lid open.</dt><dd>A MacBook still goes to sleep when you close it.</dd></div>
+      <div><dt>Stuck in the fake login?</dt><dd>Press the shortcut, or hold <kbd>⌥</kbd> and click the clock.</dd></div>
+      <div><dt>It keeps to itself.</dt><dd>No account. It counts the characters people type in the fake login, and never keeps them. It only goes online to look for updates, and you can turn that off.</dd></div>
+    </dl>
+  </section>
+  <footer>
+    <a href="https://github.com/benskaa/hands-off">Source code</a>
+    <a href="https://github.com/benskaa/hands-off/blob/main/CHANGELOG.md">What's new</a>
+    <a href="https://github.com/benskaa/hands-off/issues/new?template=bug.yml">Report a bug</a>
+    <a href="https://github.com/benskaa/hands-off/issues/new?template=idea.yml">Suggest an idea</a>
+  </footer>
+</div>
+
+<dialog id="film" aria-label="The Hands Off launch video">
+  <video src="film.mp4" poster="poster.jpg" preload="none" controls playsinline></video>
+  <form method="dialog"><button type="submit">Close the video</button></form>
+</dialog>
+</body>
+</html>

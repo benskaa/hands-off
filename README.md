@@ -1,6 +1,6 @@
-<a href="https://benskaa.github.io/hands-off/"><img src="media/film-preview.webp" width="100%" alt="The Hands Off film: AI agents work through the night on a Mac, until a hand reaches for the keyboard and a yellow note slams down"></a>
+<a href="https://benskaa.github.io/hands-off/#film"><img src="media/film-preview.webp" width="100%" alt="The Hands Off film: AI agents work through the night on a Mac, until a hand reaches for the keyboard and a yellow note slams down"></a>
 
-<p align="center"><a href="https://benskaa.github.io/hands-off/"><b>▶ Watch the film with sound</b></a> (60 seconds)</p>
+<p align="center"><a href="https://benskaa.github.io/hands-off/#film"><b>▶ Watch the film with sound</b></a> (60 seconds) or <a href="https://benskaa.github.io/hands-off/"><b>try the interactive version</b></a></p>
 
 # Hands Off
 
@@ -91,11 +91,12 @@ Choose **Help → Report a Bug…** in the menu. It opens a form with your app a
 | `build.sh` | Builds a universal app into `build/`. Downloads [Sparkle](https://sparkle-project.org), the updater, the first time. |
 | `release.sh` | Publishes a new version and tells installed copies about it |
 | `Tools/make_icon.swift` | Draws the app icon |
-| `docs/` | The film and its web page |
+| `site/` | The [web page](https://benskaa.github.io/hands-off/): the film's 3D scenes, live, moved by scrolling. `site/build.sh` builds it into `docs/`. |
+| `docs/` | The built web page, the film and the update feed |
 | `Fonts/` | [Caveat](https://github.com/googlefonts/caveat) and [Reenie Beanie](https://fonts.google.com/specimen/Reenie+Beanie), both under the SIL Open Font License |
 
 The handwriting in the film is Biro Script Plus by [ingoFonts](http://www.ingofonts.com), a commercial font that is not included. If you have it installed, Hands Off uses it.
 
 ## Licence
 
-The code is under the [MIT licence](LICENSE): use it, change it and share it, as long as you keep the copyright notice. The fonts have their own licence, in `Fonts/`, and so does Sparkle (also MIT). The film is not part of the MIT licence.
+The code is under the [MIT licence](LICENSE): use it, change it and share it, as long as you keep the copyright notice. The fonts have their own licence, in `Fonts/`, and so does Sparkle (also MIT). The 3D scenes on the web page use [three.js](https://threejs.org) (MIT) and the font Overused Grotesk (SIL Open Font License). The film itself is not part of the MIT licence.
