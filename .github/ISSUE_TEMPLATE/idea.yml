@@ -1,0 +1,11 @@
+name: Suggest an idea
+description: Something you wish Hands Off could do
+labels: [enhancement]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like?
+      description: Tell us what you want to do, and why. This page is public.
+    validations:
+      required: true

@@ -1,0 +1,28 @@
+name: Report a bug
+description: Something in Hands Off does not work as it should
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: Tell us what you did, what you expected and what you got. Screenshots help. This page is public, so leave out anything private.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Hands Off version
+      description: In the menu, under Help.
+    validations:
+      required: true
+  - type: input
+    id: macos
+    attributes:
+      label: macOS version
+    validations:
+      required: true
+  - type: input
+    id: screens
+    attributes:
+      label: How many screens do you use?

@@ -2,6 +2,7 @@ import AppKit
 import Carbon.HIToolbox
 import IOKit.pwr_mgt
 import ServiceManagement
+import Sparkle
 import SwiftUI
 
 // MARK: - Model
@@ -549,6 +550,75 @@ struct EditorView: View {
     }
 }
 
+// MARK: - Updates
+
+/// Wraps Sparkle so that updates never get in the way: they download in the background and install
+/// only while nothing is showing, so the note never drops and no update window gives away the
+/// fake login screen.
+final class Updates: NSObject, SPUUpdaterDelegate, SPUStandardUserDriverDelegate {
+    /// True while the note, the login screen or the editor is up.
+    var isBusy: () -> Bool = { false }
+
+    private var controller: SPUStandardUpdaterController?
+    /// Installs a downloaded update and relaunches the app.
+    private var install: (() -> Void)?
+    /// An update that needs the user, found while the app was busy.
+    private var isWaiting = false
+
+    /// Builds without a feed in Info.plist never look for updates.
+    var isAvailable: Bool { controller != nil }
+
+    var isAutomatic: Bool {
+        get { controller?.updater.automaticallyChecksForUpdates ?? false }
+        set {
+            controller?.updater.automaticallyChecksForUpdates = newValue
+            controller?.updater.automaticallyDownloadsUpdates = newValue
+        }
+    }
+
+    var menuTitle: String {
+        if install != nil { return "Install Update and Relaunch" }
+        return isWaiting ? "Update Available…" : "Check for Updates…"
+    }
+
+    func start() {
+        guard Bundle.main.object(forInfoDictionaryKey: "SUFeedURL") != nil else { return }
+        controller = SPUStandardUpdaterController(startingUpdater: true, updaterDelegate: self, userDriverDelegate: self)
+    }
+
+    @objc func check() {
+        if let install { return install() }
+        NSApp.activate(ignoringOtherApps: true)
+        controller?.checkForUpdates(nil)
+    }
+
+    /// Call when the note, the login screen or the editor goes away.
+    func installIfIdle() {
+        guard let install, isAutomatic, !isBusy() else { return }
+        install()
+    }
+
+    func updater(_ updater: SPUUpdater, willInstallUpdateOnQuit item: SUAppcastItem, immediateInstallationBlock: @escaping () -> Void) -> Bool {
+        install = immediateInstallationBlock
+        DispatchQueue.main.async { self.installIfIdle() }
+        return true
+    }
+
+    var supportsGentleScheduledUpdateReminders: Bool { true }
+
+    func standardUserDriverShouldHandleShowingScheduledUpdate(_ update: SUAppcastItem, andInImmediateFocus immediateFocus: Bool) -> Bool {
+        !isBusy()
+    }
+
+    func standardUserDriverWillHandleShowingUpdate(_ handleShowingUpdate: Bool, forUpdate update: SUAppcastItem, state: SPUUserUpdateState) {
+        isWaiting = !handleShowingUpdate
+    }
+
+    func standardUserDriverWillFinishUpdateSession() {
+        isWaiting = false
+    }
+}
+
 // MARK: - App
 
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
@@ -563,6 +633,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private lazy var hotKey = HotKey { [weak self] in self?.toggleNote() }
     private var hoverTimer: Timer?
     private var fadedPanels = Set<ObjectIdentifier>()
+    private let updates = Updates()
 
     // Fake login screen
     private let lock = LockModel()
@@ -595,12 +666,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             name: NSApplication.didChangeScreenParametersNotification, object: nil
         )
 
+        updates.isBusy = { [weak self] in
+            guard let self else { return false }
+            return self.isVisible || self.editorWindow?.isVisible == true
+        }
+
         updateIcon()
         // Show on first launch, afterwards remember the last state.
         if UserDefaults.standard.object(forKey: "visible") as? Bool ?? true {
             // Give the status item a moment to get its place in the menu bar.
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { self.setVisible(true) }
         }
+        // After the note, so that the updater knows whether it is showing.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1) { self.updates.start() }
     }
 
     /// The app has no visible menu bar of its own, but text fields still route ⌘A, ⌘C, ⌘V,
@@ -653,6 +731,35 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         fake.target = self
         fake.state = model.fakeLogin ? .on : .off
         menu.addItem(fake)
+
+        menu.addItem(.separator())
+
+        if updates.isAvailable {
+            let automatic = NSMenuItem(title: "Update Automatically", action: #selector(toggleUpdates), keyEquivalent: "")
+            automatic.target = self
+            automatic.state = updates.isAutomatic ? .on : .off
+            menu.addItem(automatic)
+
+            let check = NSMenuItem(title: updates.menuTitle, action: #selector(Updates.check), keyEquivalent: "")
+            check.target = updates
+            menu.addItem(check)
+        }
+
+        let help = NSMenuItem(title: "Help", action: nil, keyEquivalent: "")
+        let helpMenu = NSMenu()
+        helpMenu.addItem(NSMenuItem(title: "Hands Off \(Self.version)", action: nil, keyEquivalent: ""))
+        helpMenu.addItem(.separator())
+        for (title, action) in [
+            ("What's New…", #selector(showChangelog)),
+            ("Report a Bug…", #selector(reportBug)),
+            ("Suggest an Idea…", #selector(suggestIdea)),
+        ] {
+            let item = NSMenuItem(title: title, action: action, keyEquivalent: "")
+            item.target = self
+            helpMenu.addItem(item)
+        }
+        help.submenu = helpMenu
+        menu.addItem(help)
 
         menu.addItem(.separator())
         menu.addItem(NSMenuItem(title: "Quit Hands Off", action: #selector(NSApplication.terminate(_:)), keyEquivalent: ""))
@@ -725,6 +832,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 self.notePanels.forEach { $0.orderOut(nil) }
                 self.lockPanels.forEach { $0.orderOut(nil) }
                 self.lockPanels = []
+                self.updates.installIfIdle()
             }
         }
     }
@@ -945,6 +1053,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 forName: NSWindow.willCloseNotification, object: window, queue: .main
             ) { [weak self] _ in
                 if self?.hotKey.recording == true { self?.hotKey.stopRecording() }
+                // The window counts as visible until it has closed.
+                DispatchQueue.main.async { self?.updates.installIfIdle() }
             }
             editorWindow = window
         }
@@ -981,6 +1091,41 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             IOPMAssertionRelease(sleepAssertion)
             sleepAssertion = 0
         }
+    }
+
+    // MARK: Updates and feedback
+
+    private static let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "?"
+    private static let repository = "https://github.com/benskaa/hands-off"
+
+    @objc private func toggleUpdates() {
+        updates.isAutomatic.toggle()
+        updates.installIfIdle()
+    }
+
+    @objc private func showChangelog() {
+        open("/blob/main/CHANGELOG.md")
+    }
+
+    /// Opens a GitHub form with the app and macOS versions filled in. Nothing is sent until the
+    /// user submits it.
+    @objc private func reportBug() {
+        let os = ProcessInfo.processInfo.operatingSystemVersion
+        open("/issues/new", [
+            "template": "bug.yml",
+            "version": Self.version,
+            "macos": "\(os.majorVersion).\(os.minorVersion).\(os.patchVersion)",
+        ])
+    }
+
+    @objc private func suggestIdea() {
+        open("/issues/new", ["template": "idea.yml"])
+    }
+
+    private func open(_ path: String, _ query: [String: String] = [:]) {
+        guard var url = URLComponents(string: Self.repository + path) else { return }
+        if !query.isEmpty { url.queryItems = query.sorted { $0.key < $1.key }.map { URLQueryItem(name: $0.key, value: $0.value) } }
+        if let url = url.url { NSWorkspace.shared.open(url) }
     }
 
     // MARK: Login item

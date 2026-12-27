@@ -20,7 +20,8 @@ Your AI agents, builds and renders can work without you. They only need a Mac th
 - **Your words.** Write your own text. Choose from three handwriting styles, four ink colours and six papers.
 - **Fake login screen.** For people who don't read notes. See below.
 - **Opens at login**, if you want it to, and remembers whether the note was up.
-- **Small and private.** One Swift file. No account, no network access, no special permissions.
+- **Updates itself.** New versions install in the background, but never while the note or the fake login screen is up.
+- **Small and private.** No account and no special permissions. The only thing it goes online for is to look for updates on GitHub, and you can turn that off.
 
 <img src="media/editor.png" width="360" alt="The editor: note text, style, ink, paper and shortcut">
 
@@ -61,6 +62,12 @@ open build
 
 Drag **Hands Off** from the `build` folder to **Applications**.
 
+### Updates
+
+Hands Off looks for a new version once a day and installs it when nothing is showing. Each update must carry the right signature, or it is refused. To decide for yourself, turn off **Update Automatically** in the menu and use **Check for Updates…**.
+
+The [changelog](CHANGELOG.md) says what is new. Version 1.0 has no updater, so if you have that one, download the latest version by hand once.
+
 ### Uninstall
 
 Turn off **Open at Login** in the menu, choose **Quit Hands Off**, and move the app to the Trash. To remove the settings too, run `defaults delete local.handsoff.note`.
@@ -72,12 +79,17 @@ Turn off **Open at Login** in the menu, choose **Quit Hands Off**, and move the 
 - On battery, the screen stays on for as long as the note is up. Plug in for long jobs.
 - If the shortcut belongs to another app, the editor says *Already in use*. Record a different one.
 
+## Bugs and ideas
+
+Choose **Help → Report a Bug…** in the menu. It opens a form with your app and macOS versions filled in. Or use the links: [report a bug](https://github.com/benskaa/hands-off/issues/new?template=bug.yml), [suggest an idea](https://github.com/benskaa/hands-off/issues/new?template=idea.yml). You need a free GitHub account, and everything you write there is public.
+
 ## The code
 
 | | |
 |---|---|
 | `Sources/main.swift` | The whole app |
-| `build.sh` | Builds a universal app into `build/` |
+| `build.sh` | Builds a universal app into `build/`. Downloads [Sparkle](https://sparkle-project.org), the updater, the first time. |
+| `release.sh` | Publishes a new version and tells installed copies about it |
 | `Tools/make_icon.swift` | Draws the app icon |
 | `docs/` | The film and its web page |
 | `Fonts/` | [Caveat](https://github.com/googlefonts/caveat) and [Reenie Beanie](https://fonts.google.com/specimen/Reenie+Beanie), both under the SIL Open Font License |
@@ -86,4 +98,4 @@ The handwriting in the film is Biro Script Plus by [ingoFonts](http://www.ingofo
 
 ## Licence
 
-The code is under the [MIT licence](LICENSE): use it, change it and share it, as long as you keep the copyright notice. The fonts have their own licence, in `Fonts/`. The film is not part of the MIT licence.
+The code is under the [MIT licence](LICENSE): use it, change it and share it, as long as you keep the copyright notice. The fonts have their own licence, in `Fonts/`, and so does Sparkle (also MIT). The film is not part of the MIT licence.
