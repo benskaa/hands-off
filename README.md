@@ -17,8 +17,10 @@ Your AI agents, builds and renders can work without you. They only need a Mac th
 - **A note on every screen.** It drops down from the top of each display. Clicks go through it, and it fades while the pointer is over it, so you can still use what is underneath.
 - **Stays awake.** While the note is up, the display does not sleep, the screen saver does not start and the Mac does not lock itself for being idle. Your agents keep running.
 - **One shortcut.** <kbd>⌃</kbd><kbd>⌥</kbd><kbd>⌘</kbd><kbd>H</kbd> shows and hides it from any app. You can record another one.
-- **Your words.** Write your own text. Choose from three handwriting styles, four ink colours and six papers.
+- **Your words.** Write your own text, or pick a ready-made note such as *Agents at work* or *Back at 14:30*. Your own text is kept. Choose from three handwriting styles, four ink colours and six papers.
 - **Fake login screen.** For people who don't read notes. See below.
+- **Dark screen, if you want it.** *Dim Screen After a Minute* darkens everything except the note when nobody touches the Mac. Any touch brings the light back.
+- **Battery guard, if you want it.** *But Not Below 20% Battery* lets a MacBook sleep before it runs flat.
 - **Opens at login**, if you want it to, and remembers whether the note was up.
 - **Updates itself.** New versions install in the background, but never while the note or the fake login screen is up.
 - **Small and private.** No account and no special permissions. The only thing it goes online for is to look for updates on GitHub, and you can turn that off.
@@ -34,6 +36,8 @@ Turn on **Fake Login Screen Instead of Note**, and Hands Off covers every displa
 **To get out:** press the shortcut, or hold <kbd>⌥</kbd> and click the clock. If all else fails, <kbd>⌘</kbd><kbd>⌥</kbd><kbd>Esc</kbd> (Force Quit) still works.
 
 Whatever people type is thrown away. The app only counts the characters, to draw the dots.
+
+If somebody tried, a small note tells you when you come back: how many passwords, and when. Never what they typed.
 
 > [!IMPORTANT]
 > This stops pranks, not thieves. The Mac is **not** locked. When it matters, lock it for real with <kbd>⌃</kbd><kbd>⌘</kbd><kbd>Q</kbd>.
@@ -76,7 +80,8 @@ Turn off **Open at Login** in the menu, choose **Quit Hands Off**, and move the 
 
 - **Closing the lid still puts a MacBook to sleep.** Leave it open.
 - **Keep Awake While Showing** is on from the start. Turn it off in the menu if you only want the note.
-- On battery, the screen stays on for as long as the note is up. Plug in for long jobs.
+- On battery, the screen stays on for as long as the note is up. Plug in for long jobs, or turn on **But Not Below 20% Battery**. Below that, the Mac may sleep, and your jobs stop with it.
+- The dark screen also turns down the backlight on displays that allow it. Your old brightness comes back afterwards.
 - If the shortcut belongs to another app, the editor says *Already in use*. Record a different one.
 
 ## Bugs and ideas

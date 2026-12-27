@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.2
+
+2026-12-27
+
+- **While you were away.** If somebody tried passwords on the fake login screen, a small note tells you how many and when. Never what they typed.
+- **Ready-made notes.** Pick a common note, or *Back In* 15 minutes to 2 hours, from the menu or the editor. Your own text is kept.
+- **Dark screen.** *Dim Screen After a Minute* darkens everything except the note until somebody touches the Mac. Off from the start.
+- **Battery guard.** *But Not Below 20% Battery* lets the Mac sleep before it runs flat. Off from the start.
+
 ## 1.1
 
 2026-12-27

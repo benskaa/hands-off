@@ -1,5 +1,6 @@
 import AppKit
 import Carbon.HIToolbox
+import IOKit.ps
 import IOKit.pwr_mgt
 import ServiceManagement
 import Sparkle
@@ -88,6 +89,48 @@ final class NoteModel: ObservableObject {
         inkName = defaults.string(forKey: "ink") ?? "Blue"
         styleName = defaults.string(forKey: "style") ?? "Bold"
         fakeLogin = defaults.bool(forKey: "fakeLogin")
+        ownText = defaults.string(forKey: "ownText")
+    }
+
+    /// The last text the user wrote, kept while a ready-made note is in use.
+    private(set) var ownText: String? { didSet { defaults.set(ownText, forKey: "ownText") } }
+
+    /// Put a ready-made note up without losing the user's own words.
+    func use(_ ready: String) {
+        if !ReadyNote.isReadyMade(text) { ownText = text }
+        text = ready
+    }
+}
+
+/// The notes people need most often.
+enum ReadyNote {
+    static let all = [
+        "Don't touch\nmy computer!",
+        "Agents at work.\nDo not disturb.",
+        "Rendering.\nDo not close the lid.",
+        "Updating.\nPlease leave it on.",
+        "In a meeting.\nBack soon.",
+    ]
+    static let breaks: [(title: String, minutes: Int)] = [
+        ("15 Minutes", 15), ("30 Minutes", 30), ("1 Hour", 60), ("2 Hours", 120),
+    ]
+    private static let backPrefix = "Back at\n"
+
+    /// "Back at 14:30", rounded up to the next five minutes.
+    static func back(in minutes: Int, from now: Date = Date()) -> String {
+        let step = 300.0
+        let time = Date(timeIntervalSinceReferenceDate: ((now.timeIntervalSinceReferenceDate + Double(minutes) * 60) / step).rounded(.up) * step)
+        return backPrefix + time.formatted(date: .omitted, time: .shortened)
+    }
+
+    static func isReadyMade(_ text: String) -> Bool {
+        all.contains(text) || text.hasPrefix(backPrefix)
+    }
+
+    /// On one line, for menus.
+    static func title(_ text: String) -> String {
+        let line = text.split(separator: "\n").joined(separator: " ")
+        return line.count > 40 ? line.prefix(39) + "…" : line
     }
 }
 
@@ -231,17 +274,19 @@ enum Layout {
     static let overlap: CGFloat = 10
 }
 
-struct NoteView: View {
-    @ObservedObject var model: NoteModel
-
+extension Text {
     /// Slanted letters reach outside their line box and get cut off. An invisible full stop on
     /// both sides of every line makes room for them; plain spaces would be trimmed.
-    private var note: Text {
+    static func handwritten(_ text: String) -> Text {
         let edge = Text(".").foregroundColor(.clear)
-        return model.text.components(separatedBy: "\n").enumerated().reduce(Text("")) { note, line in
+        return text.components(separatedBy: "\n").enumerated().reduce(Text("")) { note, line in
             note + Text(line.offset == 0 ? "" : "\n") + edge + Text(line.element) + edge
         }
     }
+}
+
+struct NoteView: View {
+    @ObservedObject var model: NoteModel
 
     var body: some View {
         let paper = PaperColor.named(model.colorName)
@@ -254,7 +299,7 @@ struct NoteView: View {
                 Rectangle()
                     .fill(Color.black.opacity(paper.isSticky ? 0.05 : 0))
                     .frame(height: 68)
-                note
+                Text.handwritten(model.text)
                     .accessibilityLabel(model.text)
                     .font(.custom(FontStyle.named(model.styleName).resolvedName, size: 150))
                     .minimumScaleFactor(0.15)
@@ -455,6 +500,220 @@ struct LockView: View {
     }
 }
 
+// MARK: - Report
+
+/// A small note that says what happened at the fake login screen. It knows when, never what.
+struct ReportView: View {
+    let attempts: [Date]
+    var done: () -> Void
+
+    static let size = CGSize(width: 320, height: 250)
+
+    private var summary: String {
+        attempts.count == 1 ? "Someone tried\n1 password." : "Someone tried\n\(attempts.count) passwords."
+    }
+
+    private var when: String {
+        guard let first = attempts.first, let last = attempts.last else { return "" }
+        // Say the day too if it was not today.
+        let style = Date.FormatStyle(date: Calendar.current.isDateInToday(first) ? .omitted : .abbreviated, time: .shortened)
+        return attempts.count == 1 ? "At \(last.formatted(style))." : "First \(first.formatted(style)), last \(last.formatted(style))."
+    }
+
+    var body: some View {
+        let paper = PaperColor.named("Yellow")
+        VStack(spacing: 8) {
+            Text("While you were away")
+                .font(.system(size: 12, weight: .medium))
+                .opacity(0.65)
+                .padding(.top, 14)
+            Spacer(minLength: 0)
+            Text.handwritten(summary)
+                .accessibilityLabel(summary)
+                .font(.custom(FontStyle.named("Bold").resolvedName, size: 38))
+                .minimumScaleFactor(0.5)
+                .multilineTextAlignment(.center)
+                .padding(.horizontal, 20)
+            Text(when)
+                .font(.system(size: 12))
+                .opacity(0.75)
+            Spacer(minLength: 0)
+            Button("Got It", action: done)
+                .padding(.bottom, 16)
+        }
+        .foregroundColor(InkColor.named("Black").color)
+        .frame(width: Self.size.width, height: Self.size.height)
+        .background(LinearGradient(colors: [paper.top, paper.bottom], startPoint: .top, endPoint: .bottom))
+        .environment(\.colorScheme, .light)
+    }
+}
+
+// MARK: - Dim screen
+
+/// Darkens every display when nobody has touched the Mac for a while. The note stays bright.
+/// The backlight goes down too where macOS lets an app do that, which is what saves power.
+final class Dimmer {
+    static let delay: TimeInterval = 60
+    private static let shade: CGFloat = 0.72
+    private static let backlight: Float = 0.4
+
+    /// The windows that stay on top of the dark. Empty while the fake login screen is up: that
+    /// goes dark as a whole.
+    var bright: () -> [NSWindow] = { [] }
+
+    private var panels: [NSPanel] = []
+    private var timer: Timer?
+    private var isDark = false
+    private let defaults = UserDefaults.standard
+
+    /// Backlight control has no public API. If these are missing, only the shade is used.
+    private typealias Get = @convention(c) (CGDirectDisplayID, UnsafeMutablePointer<Float>) -> Int32
+    private typealias Set = @convention(c) (CGDirectDisplayID, Float) -> Int32
+    private static let services = dlopen("/System/Library/PrivateFrameworks/DisplayServices.framework/DisplayServices", RTLD_LAZY)
+    private static let get = dlsym(services, "DisplayServicesGetBrightness").map { unsafeBitCast($0, to: Get.self) }
+    private static let set = dlsym(services, "DisplayServicesSetBrightness").map { unsafeBitCast($0, to: Set.self) }
+
+    init() {
+        restoreBacklight() // in case the app stopped while the screen was dark
+    }
+
+    func start() {
+        guard timer == nil else { return }
+        let timer = Timer(timeInterval: 0.25, repeats: true) { [weak self] _ in self?.update() }
+        RunLoop.main.add(timer, forMode: .common)
+        self.timer = timer
+    }
+
+    func stop() {
+        timer?.invalidate()
+        timer = nil
+        lighten()
+    }
+
+    private func update() {
+        // Real keyboards, mice and trackpads only, so an agent that clicks does not count.
+        guard let any = CGEventType(rawValue: ~0) else { return }
+        let idle = CGEventSource.secondsSinceLastEventType(.hidSystemState, eventType: any)
+        if idle >= Self.delay && !isDark { darken() }
+        if idle < Self.delay && isDark { lighten() }
+    }
+
+    private func darken() {
+        isDark = true
+        let above = bright()
+        panels = NSScreen.screens.map { screen in
+            let panel = NSPanel(contentRect: screen.frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+            panel.backgroundColor = .black
+            panel.alphaValue = 0
+            panel.hasShadow = false
+            panel.ignoresMouseEvents = true
+            panel.hidesOnDeactivate = false
+            panel.isReleasedWhenClosed = false
+            panel.level = above.isEmpty ? NSWindow.Level(rawValue: Int(CGShieldingWindowLevel()) + 1) : .statusBar
+            panel.collectionBehavior = [.canJoinAllSpaces, .stationary, .fullScreenAuxiliary, .ignoresCycle]
+            panel.setFrame(screen.frame, display: true)
+            panel.orderFrontRegardless()
+            return panel
+        }
+        above.forEach { $0.orderFrontRegardless() }
+        fade(panels, to: Self.shade, in: 1.5)
+        lowerBacklight()
+    }
+
+    private func lighten() {
+        guard isDark else { return }
+        isDark = false
+        let old = panels
+        panels = []
+        fade(old, to: 0, in: 0.2) { old.forEach { $0.orderOut(nil) } }
+        restoreBacklight()
+    }
+
+    private func fade(_ panels: [NSPanel], to alpha: CGFloat, in duration: TimeInterval, then done: (() -> Void)? = nil) {
+        NSAnimationContext.runAnimationGroup({ context in
+            context.duration = duration
+            panels.forEach { $0.animator().alphaValue = alpha }
+        }, completionHandler: done)
+    }
+
+    private func lowerBacklight() {
+        guard let get = Self.get, let set = Self.set else { return }
+        var saved: [String: Float] = [:]
+        for screen in NSScreen.screens {
+            guard let id = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? CGDirectDisplayID else { continue }
+            var level: Float = 0
+            guard get(id, &level) == 0, level > 0 else { continue }
+            saved[String(id)] = level
+        }
+        guard !saved.isEmpty else { return }
+        defaults.set(saved, forKey: "backlight") // first, so a crash cannot leave the screen dark for good
+        for (id, level) in saved { _ = set(CGDirectDisplayID(id) ?? 0, level * Self.backlight) }
+    }
+
+    private func restoreBacklight() {
+        guard let saved = defaults.dictionary(forKey: "backlight") as? [String: Float] else { return }
+        defaults.removeObject(forKey: "backlight")
+        guard let get = Self.get, let set = Self.set else { return }
+        for (key, level) in saved {
+            var now: Float = 0
+            // Leave it alone if somebody turned it up in the meantime.
+            guard let id = CGDirectDisplayID(key), get(id, &now) == 0, now < level else { continue }
+            _ = set(id, level)
+        }
+    }
+}
+
+// MARK: - Battery
+
+/// Knows when the battery is too low to keep the Mac awake.
+final class Battery {
+    static let low = 20
+    /// The level it must climb back to, so that the guard does not flicker on and off at the limit.
+    private static let recovered = 25
+
+    private(set) var isLow = false
+    var changed: () -> Void = {}
+
+    /// Charge in percent, and whether the Mac runs on the battery. Nil on Macs without one.
+    private static func read() -> (charge: Int, onBattery: Bool)? {
+        guard let info = IOPSCopyPowerSourcesInfo()?.takeRetainedValue(),
+              let sources = IOPSCopyPowerSourcesList(info)?.takeRetainedValue() as? [CFTypeRef] else { return nil }
+        for source in sources {
+            guard let values = IOPSGetPowerSourceDescription(info, source)?.takeUnretainedValue() as? [String: Any],
+                  values[kIOPSTypeKey] as? String == kIOPSInternalBatteryType,
+                  let now = values[kIOPSCurrentCapacityKey] as? Int,
+                  let full = values[kIOPSMaxCapacityKey] as? Int, full > 0 else { continue }
+            return (now * 100 / full, values[kIOPSPowerSourceStateKey] as? String == kIOPSBatteryPowerValue)
+        }
+        return nil
+    }
+
+    let exists = Battery.read() != nil
+
+    func start() {
+        guard exists else { return }
+        update()
+        let me = Unmanaged.passUnretained(self).toOpaque()
+        guard let source = IOPSNotificationCreateRunLoopSource({ context in
+            guard let context else { return }
+            Unmanaged<Battery>.fromOpaque(context).takeUnretainedValue().update()
+        }, me)?.takeRetainedValue() else { return }
+        CFRunLoopAddSource(CFRunLoopGetMain(), source, .commonModes)
+    }
+
+    private func update() {
+        guard let (charge, onBattery) = Self.read() else { return }
+        let next = Self.next(isLow: isLow, charge: charge, onBattery: onBattery)
+        guard next != isLow else { return }
+        isLow = next
+        changed()
+    }
+
+    static func next(isLow: Bool, charge: Int, onBattery: Bool) -> Bool {
+        onBattery && charge < (isLow ? recovered : low)
+    }
+}
+
 // MARK: - Editor view
 
 struct EditorView: View {
@@ -464,8 +723,26 @@ struct EditorView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("Note text")
-                .font(.headline)
+            HStack {
+                Text("Note text")
+                    .font(.headline)
+                Spacer()
+                Menu("Ready-Made") {
+                    ForEach(ReadyNote.all, id: \.self) { ready in
+                        Button(ReadyNote.title(ready)) { model.use(ready) }
+                    }
+                    Menu("Back In") {
+                        ForEach(ReadyNote.breaks, id: \.minutes) { item in
+                            Button(item.title) { model.use(ReadyNote.back(in: item.minutes)) }
+                        }
+                    }
+                    if let own = model.ownText {
+                        Divider()
+                        Button("Yours: " + ReadyNote.title(own)) { model.use(own) }
+                    }
+                }
+                .fixedSize()
+            }
             TextEditor(text: $model.text)
                 .font(.system(size: 14))
                 .frame(height: 90)
@@ -634,6 +911,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var hoverTimer: Timer?
     private var fadedPanels = Set<ObjectIdentifier>()
     private let updates = Updates()
+    private let dimmer = Dimmer()
+    private let battery = Battery()
+    private var batteryGuard = UserDefaults.standard.bool(forKey: "batteryGuard")
+    private var dimWhenIdle = UserDefaults.standard.bool(forKey: "dimWhenIdle")
 
     // Fake login screen
     private let lock = LockModel()
@@ -642,6 +923,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var resignObserver: NSObjectProtocol?
     /// The app that had focus before the login screen took it, so focus can go back.
     private var previousApp: NSRunningApplication?
+    /// When somebody tried a password. Kept until the user has seen the report.
+    private var attempts: [Date] = []
+    private var reportWindow: NSPanel?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         for type in ["otf", "ttf"] {
@@ -666,9 +950,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             name: NSApplication.didChangeScreenParametersNotification, object: nil
         )
 
+        dimmer.bright = { [weak self] in
+            guard let self, !self.model.fakeLogin else { return [] }
+            return self.notePanels + [self.editorWindow].compactMap { $0 }.filter(\.isVisible)
+        }
+        battery.changed = { [weak self] in self?.updateSleepAssertion() }
+        battery.start()
         updates.isBusy = { [weak self] in
             guard let self else { return false }
-            return self.isVisible || self.editorWindow?.isVisible == true
+            return self.isVisible || self.editorWindow?.isVisible == true || self.reportWindow != nil
         }
 
         updateIcon()
@@ -701,6 +991,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         NSApp.mainMenu = main
     }
 
+    func applicationWillTerminate(_ notification: Notification) {
+        dimmer.stop()
+    }
+
     // MARK: Menu
 
     func menuNeedsUpdate(_ menu: NSMenu) {
@@ -711,9 +1005,39 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         toggle.target = self
         menu.addItem(toggle)
 
+        let ready = NSMenuItem(title: "Ready-Made Notes", action: nil, keyEquivalent: "")
+        // Without a submenu the item is greyed out: the login screen has no text to choose.
+        if !model.fakeLogin { ready.submenu = readyMenu() }
+        menu.addItem(ready)
+
         let edit = NSMenuItem(title: "Edit Note…", action: #selector(editNote), keyEquivalent: "")
         edit.target = self
         menu.addItem(edit)
+
+        menu.addItem(.separator())
+
+        let fake = NSMenuItem(title: "Fake Login Screen Instead of Note", action: #selector(toggleFakeLogin), keyEquivalent: "")
+        fake.target = self
+        fake.state = model.fakeLogin ? .on : .off
+        menu.addItem(fake)
+
+        let dim = NSMenuItem(title: "Dim Screen After a Minute", action: #selector(toggleDim), keyEquivalent: "")
+        dim.target = self
+        dim.state = dimWhenIdle ? .on : .off
+        menu.addItem(dim)
+
+        let awake = NSMenuItem(title: "Keep Awake While Showing", action: #selector(toggleKeepAwake), keyEquivalent: "")
+        awake.target = self
+        awake.state = keepAwake ? .on : .off
+        menu.addItem(awake)
+
+        if battery.exists {
+            let guardItem = NSMenuItem(title: "But Not Below \(Battery.low)% Battery", action: keepAwake ? #selector(toggleBatteryGuard) : nil, keyEquivalent: "")
+            guardItem.target = self
+            guardItem.state = batteryGuard ? .on : .off
+            guardItem.indentationLevel = 1
+            menu.addItem(guardItem)
+        }
 
         menu.addItem(.separator())
 
@@ -721,18 +1045,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         login.target = self
         login.state = SMAppService.mainApp.status == .enabled ? .on : .off
         menu.addItem(login)
-
-        let awake = NSMenuItem(title: "Keep Awake While Showing", action: #selector(toggleKeepAwake), keyEquivalent: "")
-        awake.target = self
-        awake.state = keepAwake ? .on : .off
-        menu.addItem(awake)
-
-        let fake = NSMenuItem(title: "Fake Login Screen Instead of Note", action: #selector(toggleFakeLogin), keyEquivalent: "")
-        fake.target = self
-        fake.state = model.fakeLogin ? .on : .off
-        menu.addItem(fake)
-
-        menu.addItem(.separator())
 
         if updates.isAvailable {
             let automatic = NSMenuItem(title: "Update Automatically", action: #selector(toggleUpdates), keyEquivalent: "")
@@ -763,6 +1075,43 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         menu.addItem(.separator())
         menu.addItem(NSMenuItem(title: "Quit Hands Off", action: #selector(NSApplication.terminate(_:)), keyEquivalent: ""))
+    }
+
+    private func readyMenu() -> NSMenu {
+        func item(_ title: String, _ action: Selector, _ value: Any, checked: Bool = false) -> NSMenuItem {
+            let item = NSMenuItem(title: title, action: action, keyEquivalent: "")
+            item.target = self
+            item.representedObject = value
+            item.state = checked ? .on : .off
+            return item
+        }
+        let menu = NSMenu()
+        for text in ReadyNote.all {
+            menu.addItem(item(ReadyNote.title(text), #selector(useNote), text, checked: text == model.text))
+        }
+        let back = NSMenuItem(title: "Back In", action: nil, keyEquivalent: "")
+        let times = NSMenu()
+        for (title, minutes) in ReadyNote.breaks { times.addItem(item(title, #selector(useBreak), minutes)) }
+        back.submenu = times
+        menu.addItem(back)
+
+        if let own = ReadyNote.isReadyMade(model.text) ? model.ownText : model.text {
+            menu.addItem(.separator())
+            menu.addItem(item("Yours: " + ReadyNote.title(own), #selector(useNote), own, checked: own == model.text))
+        }
+        return menu
+    }
+
+    @objc private func useNote(_ sender: NSMenuItem) {
+        guard let text = sender.representedObject as? String else { return }
+        model.use(text)
+        if !isVisible { setVisible(true) }
+    }
+
+    @objc private func useBreak(_ sender: NSMenuItem) {
+        guard let minutes = sender.representedObject as? Int else { return }
+        model.use(ReadyNote.back(in: minutes))
+        if !isVisible { setVisible(true) }
     }
 
     private func updateIcon() {
@@ -813,6 +1162,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         UserDefaults.standard.set(visible, forKey: "visible")
         updateIcon()
         updateSleepAssertion()
+        updateDimmer()
 
         if visible {
             if model.fakeLogin {
@@ -832,6 +1182,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 self.notePanels.forEach { $0.orderOut(nil) }
                 self.lockPanels.forEach { $0.orderOut(nil) }
                 self.lockPanels = []
+                self.showReport()
                 self.updates.installIfIdle()
             }
         }
@@ -850,6 +1201,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         model.fakeLogin.toggle()
         updateIcon()
+        dimmer.stop() // the note and the login screen go dark in different ways
         if isVisible { setVisible(true) }
     }
 
@@ -1001,6 +1353,34 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         guard lock.typed > 0 else { return }
         lock.typed = 0
         lock.failures += 1
+        attempts.append(Date())
+    }
+
+    /// Tell the user about the passwords people tried, if anybody did.
+    private func showReport() {
+        guard !attempts.isEmpty else { return }
+        reportWindow?.close()
+        let size = ReportView.size
+        let panel = NSPanel(contentRect: NSRect(origin: .zero, size: size), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        panel.level = .statusBar
+        panel.hidesOnDeactivate = false
+        panel.isReleasedWhenClosed = false
+        panel.isMovableByWindowBackground = true
+        panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
+        panel.contentView = NSHostingView(rootView: ReportView(attempts: attempts) { [weak self] in self?.closeReport() })
+        let mouse = NSEvent.mouseLocation
+        if let area = (NSScreen.screens.first { $0.frame.contains(mouse) } ?? NSScreen.main)?.visibleFrame {
+            panel.setFrame(NSRect(x: area.maxX - size.width - 20, y: area.maxY - size.height - 20, width: size.width, height: size.height), display: true)
+        }
+        panel.orderFrontRegardless()
+        reportWindow = panel
+    }
+
+    private func closeReport() {
+        attempts = []
+        reportWindow?.close()
+        reportWindow = nil
+        updates.installIfIdle()
     }
 
     // MARK: Note panels
@@ -1072,10 +1452,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         updateSleepAssertion()
     }
 
+    @objc private func toggleBatteryGuard() {
+        batteryGuard.toggle()
+        UserDefaults.standard.set(batteryGuard, forKey: "batteryGuard")
+        updateSleepAssertion()
+    }
+
+    @objc private func toggleDim() {
+        dimWhenIdle.toggle()
+        UserDefaults.standard.set(dimWhenIdle, forKey: "dimWhenIdle")
+        updateDimmer()
+    }
+
+    private func updateDimmer() {
+        if isVisible && dimWhenIdle { dimmer.start() } else { dimmer.stop() }
+    }
+
     /// Hold off display sleep (and with it the screen saver and idle lock) while the note is
     /// showing. The system drops the assertion by itself if the app quits or crashes.
     private func updateSleepAssertion() {
-        let wanted = isVisible && keepAwake
+        let wanted = isVisible && keepAwake && !(batteryGuard && battery.isLow)
         if wanted && sleepAssertion == 0 {
             let result = IOPMAssertionCreateWithName(
                 kIOPMAssertionTypePreventUserIdleDisplaySleep as CFString,
