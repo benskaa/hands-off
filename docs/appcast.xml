@@ -3,19 +3,21 @@
 <channel>
 <title>Hands Off</title>
 <item>
-<title>1.2</title>
-<pubDate>Sun, 27 Dec 2026 10:31:21 GMT</pubDate>
-<sparkle:version>3</sparkle:version>
-<sparkle:shortVersionString>1.2</sparkle:shortVersionString>
+<title>1.3</title>
+<pubDate>Mon, 28 Dec 2026 08:35:39 GMT</pubDate>
+<sparkle:version>4</sparkle:version>
+<sparkle:shortVersionString>1.3</sparkle:shortVersionString>
 <sparkle:minimumSystemVersion>13.0</sparkle:minimumSystemVersion>
 <sparkle:fullReleaseNotesLink>https://github.com/benskaa/hands-off/blob/main/CHANGELOG.md</sparkle:fullReleaseNotesLink>
 <description><![CDATA[<ul>
-<li><b>While you were away.</b> If somebody tried passwords on the fake login screen, a small note tells you how many and when. Never what they typed.</li>
-<li><b>Ready-made notes.</b> Pick a common note, or <i>Back In</i> 15 minutes to 2 hours, from the menu or the editor. Your own text is kept.</li>
-<li><b>Dark screen.</b> <i>Dim Screen After a Minute</i> darkens everything except the note until somebody touches the Mac. Off from the start.</li>
-<li><b>Battery guard.</b> <i>But Not Below 20% Battery</i> lets the Mac sleep before it runs flat. Off from the start.</li>
+<li><b>Show For.</b> Put the note up for 30 minutes to 8 hours, and it comes down by itself. The menu says when. <i>Back In</i> notes now come down at the time they name.</li>
+<li><b>Links.</b> `open "handsoff://show?text=Rendering&amp;for=2h"` shows, hides or toggles the note from a script, an agent or Shortcuts. The README lists everything a link can set.</li>
+<li><b>Homebrew.</b> `brew install --cask benskaa/tap/hands-off`.</li>
+<li><b>A better fake login screen.</b> It shows your account picture, <i>Touch ID or Enter Password</i> on Macs with Touch ID, and Sleep, Restart and Shut Down buttons. The buttons do nothing.</li>
+<li><b>A shorter menu.</b> The settings now sit together in one <i>Settings</i> submenu.</li>
+<li><b>Fix.</b> The menu bar and Dock no longer show faintly through the fake login screen. Thanks to wiltrus.</li>
 </ul>]]></description>
-<enclosure url="https://github.com/benskaa/hands-off/releases/download/v1.2/Hands-Off.zip" length="1974404" type="application/octet-stream" sparkle:edSignature="jvpcaT9Cq88X5fdKN+R7ohw4sa0D69Ga2GdpJ8a4rXNjWp9pK3RzsWqAF02fA3/rAAaG0kPav6Czyf8LkuUMDQ=="/>
+<enclosure url="https://github.com/benskaa/hands-off/releases/download/v1.3/Hands-Off.zip" length="2018454" type="application/octet-stream" sparkle:edSignature="kgWVe/RIpLi0PgJrEjRf9JqtxLsYeZunA8wDrAqWUPN44ZKWF4Ylyh13ICTWMAIQ7W/xVwpjsKvqgTbHTtOHDw=="/>
 </item>
 </channel>
 </rss>
