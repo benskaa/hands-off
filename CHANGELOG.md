@@ -2,7 +2,7 @@
 
 ## 1.5
 
-Not released yet.
+2026-12-28
 
 - **A settings window.** Everything is in one place, with the real note beside it. Point at a setting and white dots act it out: an eye, a moon, a battery, a padlock. It opens with *Settings…* or *Edit Note…* in the menu, and replaces the *Settings* submenu.
 - **New paper, new sheet.** Pick another paper in the settings, and the old note is torn off and a new one rolls down.
