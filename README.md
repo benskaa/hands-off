@@ -103,18 +103,18 @@ Drag **Hands Off** from the `build` folder to **Applications**.
 
 ### Updates
 
-Hands Off looks for a new version once a day and installs it when nothing is showing. Each update must carry the right signature, or it is refused. To decide for yourself, turn off **Update Automatically** in the menu and use **Check for Updates…**.
+Hands Off looks for a new version once a day and installs it when nothing is showing. Each update must carry the right signature, or it is refused. To decide for yourself, turn off **Settings → Update Automatically** and use **Check for Updates…**.
 
 The [changelog](CHANGELOG.md) says what is new. Version 1.0 has no updater, so if you have that one, download the latest version by hand once.
 
 ### Uninstall
 
-Turn off **Open at Login** in the menu, choose **Quit Hands Off**, and move the app to the Trash. To remove the settings too, run `defaults delete local.handsoff.note`.
+Turn off **Settings → Open at Login**, choose **Quit Hands Off**, and move the app to the Trash. To remove the settings too, run `defaults delete local.handsoff.note`.
 
 ## Good to know
 
 - **Closing the lid still puts a MacBook to sleep.** Leave it open.
-- **Keep Awake While Showing** is on from the start. Turn it off in the menu if you only want the note.
+- **Keep Awake While Showing** is on from the start. Turn it off in **Settings** if you only want the note.
 - On battery, the screen stays on for as long as the note is up. Plug in for long jobs, or turn on **But Not Below 20% Battery**. Below that, the Mac may sleep, and your jobs stop with it.
 - The dark screen also turns down the backlight on displays that allow it. Your old brightness comes back afterwards.
 - If the shortcut belongs to another app, the editor says *Already in use*. Record a different one.

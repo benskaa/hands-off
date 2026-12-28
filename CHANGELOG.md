@@ -8,6 +8,7 @@
 - **Links.** `open "handsoff://show?text=Rendering&for=2h"` shows, hides or toggles the note from a script, an agent or Shortcuts. The README lists everything a link can set.
 - **Homebrew.** `brew install --cask benskaa/tap/hands-off`.
 - **A better fake login screen.** It shows your account picture, *Touch ID or Enter Password* on Macs with Touch ID, and Sleep, Restart and Shut Down buttons. The buttons do nothing.
+- **A shorter menu.** The settings now sit together in one *Settings* submenu.
 - **Fix.** The menu bar and Dock no longer show faintly through the fake login screen. Thanks to wiltrus.
 
 ## 1.2

@@ -1147,42 +1147,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         menu.addItem(.separator())
 
-        let fake = NSMenuItem(title: "Fake Login Screen Instead of Note", action: #selector(toggleFakeLogin), keyEquivalent: "")
-        fake.target = self
-        fake.state = model.fakeLogin ? .on : .off
-        menu.addItem(fake)
-
-        let dim = NSMenuItem(title: "Dim Screen After a Minute", action: #selector(toggleDim), keyEquivalent: "")
-        dim.target = self
-        dim.state = dimWhenIdle ? .on : .off
-        menu.addItem(dim)
-
-        let awake = NSMenuItem(title: "Keep Awake While Showing", action: #selector(toggleKeepAwake), keyEquivalent: "")
-        awake.target = self
-        awake.state = keepAwake ? .on : .off
-        menu.addItem(awake)
-
-        if battery.exists {
-            let guardItem = NSMenuItem(title: "But Not Below \(Battery.low)% Battery", action: keepAwake ? #selector(toggleBatteryGuard) : nil, keyEquivalent: "")
-            guardItem.target = self
-            guardItem.state = batteryGuard ? .on : .off
-            guardItem.indentationLevel = 1
-            menu.addItem(guardItem)
-        }
-
-        menu.addItem(.separator())
-
-        let login = NSMenuItem(title: "Open at Login", action: #selector(toggleLogin), keyEquivalent: "")
-        login.target = self
-        login.state = SMAppService.mainApp.status == .enabled ? .on : .off
-        menu.addItem(login)
+        // The things that are set once and then left alone live in one submenu.
+        let settings = NSMenuItem(title: "Settings", action: nil, keyEquivalent: "")
+        settings.submenu = settingsMenu()
+        menu.addItem(settings)
 
         if updates.isAvailable {
-            let automatic = NSMenuItem(title: "Update Automatically", action: #selector(toggleUpdates), keyEquivalent: "")
-            automatic.target = self
-            automatic.state = updates.isAutomatic ? .on : .off
-            menu.addItem(automatic)
-
             let check = NSMenuItem(title: updates.menuTitle, action: #selector(Updates.check), keyEquivalent: "")
             check.target = updates
             menu.addItem(check)
@@ -1206,6 +1176,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         menu.addItem(.separator())
         menu.addItem(NSMenuItem(title: "Quit Hands Off", action: #selector(NSApplication.terminate(_:)), keyEquivalent: ""))
+    }
+
+    private func settingsMenu() -> NSMenu {
+        let menu = NSMenu()
+        func toggle(_ title: String, _ action: Selector, on: Bool, enabled: Bool = true, indent: Int = 0) {
+            let item = NSMenuItem(title: title, action: enabled ? action : nil, keyEquivalent: "")
+            item.target = self
+            item.state = on ? .on : .off
+            item.indentationLevel = indent
+            menu.addItem(item)
+        }
+        toggle("Fake Login Screen Instead of Note", #selector(toggleFakeLogin), on: model.fakeLogin)
+        toggle("Dim Screen After a Minute", #selector(toggleDim), on: dimWhenIdle)
+        toggle("Keep Awake While Showing", #selector(toggleKeepAwake), on: keepAwake)
+        if battery.exists {
+            toggle("But Not Below \(Battery.low)% Battery", #selector(toggleBatteryGuard), on: batteryGuard, enabled: keepAwake, indent: 1)
+        }
+        menu.addItem(.separator())
+        toggle("Open at Login", #selector(toggleLogin), on: SMAppService.mainApp.status == .enabled)
+        if updates.isAvailable {
+            toggle("Update Automatically", #selector(toggleUpdates), on: updates.isAutomatic)
+        }
+        return menu
     }
 
     private func timerMenu() -> NSMenu {
