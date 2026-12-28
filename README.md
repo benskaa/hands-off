@@ -134,6 +134,10 @@ Turn off **Open at login** in the settings, choose **Quit Hands Off**, and move 
 
 Choose **Help → Report a Bug…** in the menu. It opens a form with your app and macOS versions filled in. Or use the links: [report a bug](https://github.com/benskaa/hands-off/issues/new?template=bug.yml), [suggest an idea](https://github.com/benskaa/hands-off/issues/new?template=idea.yml). You need a free GitHub account, and everything you write there is public.
 
+## Say thanks
+
+Hands Off is free, and nothing in it is locked. If it saved your evening, you can [buy me a coffee](https://buymeacoffee.com/benskaa). There is a coffee ring for your note in the settings.
+
 ## The code
 
 | | |

@@ -7,6 +7,7 @@ Not released yet.
 - **A settings window.** Everything is in one place, with the real note beside it. Point at a setting and white dots act it out: an eye, a moon, a battery, a padlock. It opens with *Settings…* or *Edit Note…* in the menu, and replaces the *Settings* submenu.
 - **New paper, new sheet.** Pick another paper in the settings, and the old note is torn off and a new one rolls down.
 - **A welcome tour.** New users write their note and try the shortcut before they need it. If you have the app already, it is in the *Help* menu.
+- **Buy me a coffee.** Hands Off stays free. If you want to say thanks, there is a page for it in the settings, and a coffee ring for your note.
 
 ## 1.4
 
