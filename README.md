@@ -10,6 +10,8 @@ Your AI agents, builds and renders can work without you. They only need a Mac th
 
 **[Download the latest version](../../releases/latest)** · macOS 13 or newer · Apple silicon and Intel
 
+Or with [Homebrew](https://brew.sh): `brew install --cask benskaa/tap/hands-off`
+
 ![Three notes: white, yellow and pink paper, each with its own handwriting and ink](media/notes.png)
 
 ## Features
