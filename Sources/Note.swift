@@ -19,6 +19,14 @@ final class NoteView: NSView, MTKViewDelegate {
     }
 
     private let model: NoteModel
+    /// 1 on a display. Smaller for the note in the settings window.
+    private let zoom: CGFloat
+    /// The settings window always shows the user's own note, and changes the paper with a new sheet.
+    private let isPreview: Bool
+    /// The old sheet is on its way out, because the user picked another paper.
+    private var replacing = false
+    /// The paper that is up now.
+    private var colorName = ""
     private let still = CALayer()
     private var phase = Phase.hidden
     private var stage: PaperStage?
@@ -32,8 +40,10 @@ final class NoteView: NSView, MTKViewDelegate {
     /// Finishes a movement that cannot be drawn, for example because the display is off.
     private var deadline: Timer?
 
-    init(model: NoteModel) {
+    init(model: NoteModel, zoom: CGFloat = 1, isPreview: Bool = false) {
         self.model = model
+        self.zoom = zoom
+        self.isPreview = isPreview
         super.init(frame: .zero)
         wantsLayer = true
         still.isHidden = true
@@ -56,7 +66,7 @@ final class NoteView: NSView, MTKViewDelegate {
     private static let assets = Bundle.main.resourceURL!.appendingPathComponent("Paper")
 
     /// The graphics card that drives the display already. Asking for the fastest one would wake it up on Macs with two.
-    private static func device(for screen: NSScreen) -> MTLDevice? {
+    static func device(for screen: NSScreen) -> MTLDevice? {
         let id = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? CGDirectDisplayID
         return id.flatMap { CGDirectDisplayCopyCurrentMetalDevice($0) } ?? MTLCreateSystemDefaultDevice()
     }
@@ -65,6 +75,13 @@ final class NoteView: NSView, MTKViewDelegate {
     var isGone: Bool { if case .hidden = phase { return true } else { return false } }
 
     private var reduceMotion: Bool { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
+
+    /// The note only shows itself. Clicks are for whatever is around it.
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+    private var text: String { isPreview ? model.text : model.shown }
+    /// The size of the view, in the points the note is measured in.
+    private var room: CGSize { CGSize(width: bounds.width / zoom, height: bounds.height / zoom) }
 
     // MARK: Up and down
 
@@ -83,6 +100,7 @@ final class NoteView: NSView, MTKViewDelegate {
     func hide(gone: @escaping () -> Void) {
         self.gone = gone
         showNext = false
+        replacing = false
         switch phase {
         case .hidden: finish()
         case .hiding: return
@@ -164,6 +182,7 @@ final class NoteView: NSView, MTKViewDelegate {
     private func clear() {
         phase = .hidden
         showNext = false
+        replacing = false
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         still.isHidden = true
@@ -224,13 +243,13 @@ final class NoteView: NSView, MTKViewDelegate {
             guard backwards ? time > 0 : time < Motion.showLength else { return finish() }
             pose = Motion.show
         case .hiding(let from):
-            if showNext && time < Motion.ripped {
+            if showNext && !replacing && time < Motion.ripped {
                 time -= step
                 if time <= 0 { showNext = false; return hang() }
             } else {
                 time += showNext ? step * 2 : step
             }
-            guard time < Motion.hideLength(height: Float(bounds.height) / 70) else { return finish() }
+            guard time < Motion.hideLength(height: Float(room.height) / 70) else { return finish() }
             pose = { t in
                 guard let from, t < 0.25 else { return Motion.hide(t) }
                 return Pose.mix(from, Motion.hide(t), ease(t, 0, 0.25))
@@ -244,7 +263,7 @@ final class NoteView: NSView, MTKViewDelegate {
         // Several moments on top of each other are motion blur, for half of the time a picture is up.
         let count = max(1, min(6, Int(budget(fps) / (kit.cost * pixels))))
         let open = 0.5 / Float(fps), t = max(time, 0)
-        stage.draw((0..<count).map { pose(t + open * Float($0) / Float(count)) }, into: drawable.texture, stage: bounds.size, buffer: buffer)
+        stage.draw((0..<count).map { pose(t + open * Float($0) / Float(count)) }, into: drawable.texture, stage: room, buffer: buffer)
         buffer.addCompletedHandler { done in
             let took = (done.gpuEndTime - done.gpuStartTime) / pixels / Double(count)
             guard took > 0, took < 1 else { return }
@@ -275,25 +294,33 @@ final class NoteView: NSView, MTKViewDelegate {
     }
 
     private func refreshPaper() {
-        setAccessibilityValue(model.text)
+        setAccessibilityValue(text)
+        if !replacing { colorName = model.colorName }
         guard let stage else { return }
-        stage.paper = PaperColor.named(model.colorName).sheet
+        stage.paper = PaperColor.named(colorName).sheet
+        stage.stain = model.coffeeRing ? 1 : 0
         stage.ink = InkColor.named(model.inkName).ink
-        stage.kit.write(model.text, fontName: FontStyle.named(model.styleName).resolvedName)
+        stage.kit.write(text, fontName: FontStyle.named(model.styleName).resolvedName)
     }
 
     /// New words, colours or a new display.
     func refresh() {
         guard let scale = window?.backingScaleFactor else { return }
         if case .hidden = phase { return }
+        if case .resting = phase, isPreview, !colorName.isEmpty, colorName != model.colorName {
+            replacing = true
+            showNext = true
+            return start(.hiding(from: nil))
+        }
         if live == nil { prepareStage() }
         refreshPaper()
         guard case .resting = phase else { return }
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        still.frame = NSRect(x: (bounds.midX - Self.window.width / 2).rounded(), y: bounds.maxY - Self.window.height, width: Self.window.width, height: Self.window.height)
+        let size = CGSize(width: Self.window.width * zoom, height: Self.window.height * zoom)
+        still.frame = NSRect(x: (bounds.midX - size.width / 2).rounded(), y: bounds.maxY - size.height, width: size.width, height: size.height)
         still.contentsScale = scale
-        still.contents = picture(scale: scale) ?? plainPicture(scale: scale)
+        still.contents = picture(scale: scale * zoom) ?? plainPicture(scale: scale * zoom)
         CATransaction.commit()
     }
 
@@ -325,10 +352,15 @@ final class NoteView: NSView, MTKViewDelegate {
         let sheet = CGRect(x: -350, y: -560, width: 700, height: 560)
         c.saveGState()
         c.setShadow(offset: CGSize(width: 6 * scale, height: -14 * scale), blur: 24 * scale, color: CGColor(gray: 0, alpha: 0.35))
-        c.setFillColor(color(PaperColor.named(model.colorName).sheet))
+        c.setFillColor(color(PaperColor.named(colorName).sheet))
         c.fill(sheet)
         c.restoreGState()
-        if let letters = Lettering.draw(model.text, fontName: FontStyle.named(model.styleName).resolvedName, scale: 2)?.makeImage() {
+        if model.coffeeRing {
+            c.setStrokeColor(CGColor(srgbRed: 0.42, green: 0.24, blue: 0.10, alpha: 0.35))
+            c.setLineWidth(9)
+            c.strokeEllipse(in: CGRect(x: 154, y: -546, width: 176, height: 176))
+        }
+        if let letters = Lettering.draw(text, fontName: FontStyle.named(model.styleName).resolvedName, scale: 2)?.makeImage() {
             c.saveGState()
             c.clip(to: sheet, mask: letters)
             c.setFillColor(color(InkColor.named(model.inkName).ink))

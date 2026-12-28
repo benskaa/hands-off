@@ -32,7 +32,7 @@ rm "$STAGE"/HandsOff-*
 cp Info.plist "$APP/Contents/Info.plist"
 mkdir -p "$APP/Contents/Resources"
 # Fonts and their licence texts.
-cp Fonts/* AppIcon.icns Icon/Assets.car "$APP/Contents/Resources/"
+cp Fonts/* AppIcon.icns Icon/Assets.car Dots/hand.bin "$APP/Contents/Resources/"
 # The light, tape and shadow of the paper, made by Tools/paper.py.
 ditto Paper "$APP/Contents/Resources/Paper"
 cp "$CACHE/LICENSE" "$APP/Contents/Resources/Sparkle-LICENSE.txt"

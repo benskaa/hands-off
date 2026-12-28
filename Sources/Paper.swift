@@ -226,9 +226,11 @@ enum Lettering {
 /// Draws the note into any texture. One per screen, because each has its own size.
 final class PaperStage {
     struct Vertex { var p: F3; var n: F3; var uv: F2; var rest: Float; var shade: Float }
-    struct Uniforms { var stage: F2; var paper: F3; var ink: F3; var resting: Float; var weight: Float }
+    struct Uniforms { var stage: F2; var paper: F3; var ink: F3; var resting: Float; var weight: Float; var stain: Float }
 
     let kit: PaperKit
+    /// 1 puts a coffee ring on the paper.
+    var stain: Float = 0
     var paper = F3(1, 0.882, 0.302), ink = F3(0.10, 0.10, 0.12)   // sRGB
     private let cols = PaperKit.cols, rows = PaperKit.rows, tc = PaperKit.tapeCols, tr = PaperKit.tapeRows
     private var size = (0, 0), msaa, z, single, cast: MTLTexture?, blurs = [MTLTexture]()
@@ -320,7 +322,7 @@ final class PaperStage {
     func draw(_ poses: [Pose], into target: MTLTexture, stage: CGSize, buffer: MTLCommandBuffer) {
         let st = F2(Float(stage.width), Float(stage.height)); prepare(target.width, target.height, st)
         for (k, q) in poses.enumerated() {
-            var u = Uniforms(stage: st, paper: Self.linear(paper), ink: Self.linear(ink), resting: q.restingShadow, weight: 1 / Float(poses.count))
+            var u = Uniforms(stage: st, paper: Self.linear(paper), ink: Self.linear(ink), resting: q.restingShadow, weight: 1 / Float(poses.count), stain: stain)
             let us = MemoryLayout<Uniforms>.stride, sv = bend(q), tv = bendTape(q)
             let sb = device.makeBuffer(bytes: sv, length: sv.count * MemoryLayout<Vertex>.stride)!, tb = device.makeBuffer(bytes: tv, length: tv.count * MemoryLayout<Vertex>.stride)!
             func pass(_ t: MTLTexture, clear: Bool, _ f: (MTLRenderPassDescriptor) -> Void = { _ in }) -> MTLRenderCommandEncoder {
@@ -358,7 +360,7 @@ private let shaders = """
 #include <metal_stdlib>
 using namespace metal;
 struct Vertex { float3 p; float3 n; float2 uv; float rest; float shade; };
-struct Uniforms { float2 stage; float3 paper; float3 ink; float resting; float weight; };
+struct Uniforms { float2 stage; float3 paper; float3 ink; float resting; float weight; float stain; };
 struct V { float4 pos [[position]]; float3 n; float2 uv; float rest; float shade; };
 constant float PT = 70, PIVOT = 50, CAM = 20, CAMY = -5;
 constexpr sampler smooth(filter::linear, mip_filter::linear, address::clamp_to_edge, max_anisotropy(8));
@@ -382,12 +384,21 @@ static float ink(texture2d<float> t, float2 uv) {
     float w = max(fwidth(c), .02), a = .30 + .30 * g, edge = smoothstep(a - w * .5, a + .24 + w * .5, c);
     return edge * (1 + .30 * (1 - soft)) * (.86 + .24 * noise(p / 38)) * (1 - .16 * smoothstep(.60, .95, g));
 }
+/// Where a wet cup stood: dark at the outer edge, thin and broken elsewhere, with a drop next to it.
+static float coffee(float2 uv) {
+    float2 p = uv * float2(10, 8) - float2(8.45, 6.55); float a = atan2(p.y, p.x), r = length(p) + (noise(p * 1.7 + 4.) - .5) * .05;
+    float wet = smoothstep(.12, .75, noise(float2(cos(a), sin(a)) * 1.6 + 7.)), g = noise(p * 9.) * .5 + noise(p * 23.) * .5;
+    float band = smoothstep(1.02 + .10 * wet, 1.10 + .10 * wet, r) * (1. - smoothstep(1.245, 1.262, r)), rim = smoothstep(1.20, 1.245, r) * (1. - smoothstep(1.245, 1.27, r)), inner = exp(-pow((r - 1.10) / .018, 2.)) * smoothstep(.45, .8, noise(float2(a * 1.4, 3.)));
+    float drop = length(p - float2(-1.42, .86)) + (g - .5) * .03, dot = (1. - smoothstep(.085, .10, drop)) * (.35 + .65 * smoothstep(.04, .09, drop));
+    return saturate(band * (.16 + .34 * wet) * (.7 + .6 * g) + rim * (.22 + .60 * wet) + inner * .25 + dot * .55 + .035 * (1. - smoothstep(.9, 1.1, r)) * g);
+}
 static float3 encode(float3 c) { c = saturate(c); return select(1.055 * pow(c, 1 / 2.4) - .055, c * 12.92, c <= .0031308); }
 fragment float4 sheetF(V v [[stage_in]], bool front [[front_facing]], constant Uniforms &u [[buffer(0)]], texture2d<float> light [[texture(0)]], texture2d<float> text [[texture(1)]]) {
     float3 n = normalize(v.n); bool back = n.z < 0; if (back) n = -n;
     float3 seen = light.sample(smooth, v.uv).rgb, detail = seen * seen * 1.6 / v.rest;                    // what Blender saw, without the light of the resting shape
     float d = ink(text, v.uv) * (back ? .05 : 1.), l = lit(n) * v.shade;
     float3 albedo = u.paper * exp(log(max(u.ink, .006)) * .92 * d);
+    if (u.stain > 0) albedo *= exp(log(float3(.30, .13, .035)) * coffee(v.uv) * u.stain * (back ? .15 : .62));
     return float4(encode(albedo * detail * l + .03 * l), 1);
 }
 vertex V tapeV(uint i [[vertex_id]], const device Vertex *v [[buffer(0)]], constant Uniforms &u [[buffer(1)]]) {

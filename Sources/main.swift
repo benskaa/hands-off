@@ -82,6 +82,11 @@ final class NoteModel: ObservableObject {
     @Published var styleName: String { didSet { defaults.set(styleName, forKey: "style") } }
     /// Show a fake login screen instead of the note.
     @Published var fakeLogin: Bool { didSet { defaults.set(fakeLogin, forKey: "fakeLogin") } }
+    /// A mark from a cup on the paper.
+    @Published var coffeeRing: Bool { didSet { defaults.set(coffeeRing, forKey: "coffeeRing") } }
+    /// Words the welcome tour puts on the note for a moment. The user's own text stays as it is.
+    @Published var tourText: String?
+    var shown: String { tourText ?? text }
 
     init() {
         text = defaults.string(forKey: "text") ?? "Don't touch\nmy computer!"
@@ -92,6 +97,7 @@ final class NoteModel: ObservableObject {
         inkName = defaults.string(forKey: "ink") ?? "Blue"
         styleName = defaults.string(forKey: "style") ?? "Bold"
         fakeLogin = defaults.bool(forKey: "fakeLogin")
+        coffeeRing = defaults.bool(forKey: "coffeeRing")
         ownText = defaults.string(forKey: "ownText")
     }
 
@@ -760,128 +766,13 @@ final class Battery {
     }
 }
 
-// MARK: - Editor view
-
-struct EditorView: View {
-    @ObservedObject var model: NoteModel
-    @ObservedObject var hotKey: HotKey
-    /// A "Back In" note was picked: the app puts it up and starts the timer.
-    var back: (Int) -> Void
-    var done: () -> Void
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            HStack {
-                Text("Note text")
-                    .font(.headline)
-                Spacer()
-                Menu("Ready-Made") {
-                    ForEach(ReadyNote.all, id: \.self) { ready in
-                        Button(ReadyNote.title(ready)) { model.use(ready) }
-                    }
-                    Menu("Back In") {
-                        ForEach(ReadyNote.breaks, id: \.minutes) { item in
-                            Button(item.title) { back(item.minutes) }
-                        }
-                    }
-                    if let own = model.ownText {
-                        Divider()
-                        Button("Yours: " + ReadyNote.title(own)) { model.use(own) }
-                    }
-                }
-                .fixedSize()
-            }
-            TextEditor(text: $model.text)
-                .font(.system(size: 14))
-                .frame(height: 90)
-                .padding(4)
-                .overlay(RoundedRectangle(cornerRadius: 6).stroke(Color.secondary.opacity(0.35)))
-
-            Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 12) {
-                GridRow {
-                    Text("Style")
-                    Picker("Style", selection: $model.styleName) {
-                        ForEach(FontStyle.all) { style in
-                            Text(style.id).tag(style.id)
-                        }
-                    }
-                    .pickerStyle(.segmented)
-                    .labelsHidden()
-                    .fixedSize()
-                }
-                GridRow {
-                    Text("Ink")
-                    HStack(spacing: 10) {
-                        ForEach(InkColor.all) { ink in
-                            swatch(ink.color, name: ink.id, selected: model.inkName == ink.id, round: true) {
-                                model.inkName = ink.id
-                            }
-                        }
-                    }
-                }
-                GridRow {
-                    Text("Paper")
-                    HStack(spacing: 10) {
-                        ForEach(PaperColor.all) { paper in
-                            swatch(paper.bottom, name: paper.id, selected: model.colorName == paper.id, round: false) {
-                                model.colorName = paper.id
-                            }
-                        }
-                    }
-                }
-                GridRow {
-                    Text("Shortcut")
-                    HStack(spacing: 8) {
-                        Button(hotKey.recording ? "Press keys…" : (hotKey.label.isEmpty ? "Record Shortcut" : hotKey.label)) {
-                            hotKey.toggleRecording()
-                        }
-                        .help("Shows or hides the note from any app. Click, then press the new combination. Esc cancels.")
-                        if !hotKey.label.isEmpty && !hotKey.recording {
-                            Button("Clear") { hotKey.clear() }
-                        }
-                        if hotKey.unavailable && !hotKey.recording {
-                            Text("Already in use")
-                                .font(.caption)
-                                .foregroundColor(.red)
-                        }
-                    }
-                }
-            }
-
-            HStack {
-                Spacer()
-                Button("Done", action: done)
-                    .keyboardShortcut(.defaultAction)
-            }
-        }
-        .padding(18)
-        .frame(width: 360)
-    }
-
-    private func swatch(_ color: Color, name: String, selected: Bool, round: Bool, action: @escaping () -> Void) -> some View {
-        let shape = RoundedRectangle(cornerRadius: round ? 13 : 4)
-        return Button(action: action) {
-            shape
-                .fill(color)
-                .overlay(shape.stroke(Color.primary.opacity(0.2), lineWidth: 1))
-                .frame(width: 26, height: 26)
-                .padding(3)
-                .overlay(shape.stroke(Color.accentColor, lineWidth: selected ? 2 : 0))
-        }
-        .buttonStyle(.plain)
-        .help(name)
-        .accessibilityLabel(name)
-        .accessibilityAddTraits(selected ? .isSelected : [])
-    }
-}
-
 // MARK: - Updates
 
 /// Wraps Sparkle so that updates never get in the way: they download in the background and install
 /// only while nothing is showing, so the note never drops and no update window gives away the
 /// fake login screen.
 final class Updates: NSObject, SPUUpdaterDelegate, SPUStandardUserDriverDelegate {
-    /// True while the note, the login screen or the editor is up.
+    /// True while the note, the login screen or a window is up.
     var isBusy: () -> Bool = { false }
 
     private var controller: SPUStandardUpdaterController?
@@ -917,7 +808,7 @@ final class Updates: NSObject, SPUUpdaterDelegate, SPUStandardUserDriverDelegate
         controller?.checkForUpdates(nil)
     }
 
-    /// Call when the note, the login screen or the editor goes away.
+    /// Call when the note, the login screen or a window goes away.
     func installIfIdle() {
         guard let install, isAutomatic, !isBusy() else { return }
         install()
@@ -944,6 +835,62 @@ final class Updates: NSObject, SPUUpdaterDelegate, SPUStandardUserDriverDelegate
     }
 }
 
+// MARK: - Options
+
+/// The switches that are not about the note itself.
+final class Options: ObservableObject {
+    private let defaults = UserDefaults.standard
+    var changed: () -> Void = {}
+    let hasBattery: Bool
+    private let updates: Updates
+
+    @Published var keepAwake: Bool { didSet { save(keepAwake, "keepAwake") } }
+    @Published var batteryGuard: Bool { didSet { save(batteryGuard, "batteryGuard") } }
+    @Published var dimWhenIdle: Bool { didSet { save(dimWhenIdle, "dimWhenIdle") } }
+    /// True while the note or the login screen is up.
+    @Published var isShowing = false
+
+    init(updates: Updates, hasBattery: Bool) {
+        self.updates = updates
+        self.hasBattery = hasBattery
+        keepAwake = defaults.object(forKey: "keepAwake") as? Bool ?? true
+        batteryGuard = defaults.bool(forKey: "batteryGuard")
+        dimWhenIdle = defaults.bool(forKey: "dimWhenIdle")
+    }
+
+    private func save(_ value: Bool, _ key: String) {
+        defaults.set(value, forKey: key)
+        changed()
+    }
+
+    var canUpdate: Bool { updates.isAvailable }
+
+    var updatesItself: Bool {
+        get { updates.isAutomatic }
+        set {
+            objectWillChange.send()
+            updates.isAutomatic = newValue
+            updates.installIfIdle()
+        }
+    }
+
+    var opensAtLogin: Bool {
+        get { SMAppService.mainApp.status == .enabled }
+        set {
+            objectWillChange.send()
+            do {
+                if newValue { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
+            } catch {
+                let alert = NSAlert()
+                alert.messageText = "Couldn't change the login setting"
+                alert.informativeText = error.localizedDescription
+                NSApp.activate(ignoringOtherApps: true)
+                alert.runModal()
+            }
+        }
+    }
+}
+
 // MARK: - App
 
 /// Holds the note on one display.
@@ -956,9 +903,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var statusItem: NSStatusItem!
     /// One note per display, since every display has its own menu bar.
     private var notePanels: [NotePanel] = []
-    private var editorWindow: NSWindow?
-    private var isVisible = false
-    private var keepAwake = UserDefaults.standard.object(forKey: "keepAwake") as? Bool ?? true
+    private var settingsWindow: NSWindow?
+    private var welcomeWindow: NSWindow?
+    private let page = SettingsPage()
+    private var isVisible = false { didSet { options.isShowing = isVisible } }
     private var sleepAssertion = IOPMAssertionID(0)
     private lazy var hotKey = HotKey { [weak self] in self?.toggleNote() }
     private var hoverTimer: Timer?
@@ -966,8 +914,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let updates = Updates()
     private let dimmer = Dimmer()
     private let battery = Battery()
-    private var batteryGuard = UserDefaults.standard.bool(forKey: "batteryGuard")
-    private var dimWhenIdle = UserDefaults.standard.bool(forKey: "dimWhenIdle")
+    private lazy var options = Options(updates: updates, hasBattery: battery.exists)
     /// When the note comes down by itself, if a timer is running.
     private var hideAt = UserDefaults.standard.object(forKey: "hideAt") as? Date
     private var hideTimer: Timer?
@@ -1010,13 +957,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         dimmer.bright = { [weak self] in
             guard let self, !self.model.fakeLogin else { return [] }
-            return self.notePanels.map { $0 as NSWindow } + [self.editorWindow].compactMap { $0 }.filter(\.isVisible)
+            return self.notePanels.map { $0 as NSWindow } + [self.settingsWindow, self.welcomeWindow].compactMap { $0 }
         }
         battery.changed = { [weak self] in self?.updateSleepAssertion() }
         battery.start()
+        options.changed = { [weak self] in
+            self?.updateSleepAssertion()
+            self?.updateDimmer()
+        }
         updates.isBusy = { [weak self] in
             guard let self else { return false }
-            return self.isVisible || self.editorWindow?.isVisible == true || self.reportWindow != nil
+            return self.isVisible || self.settingsWindow != nil || self.welcomeWindow != nil || self.reportWindow != nil
         }
 
         NSWorkspace.shared.notificationCenter.addObserver(
@@ -1025,9 +976,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         NoteView.prepare()
         updateIcon()
-        // Show on first launch, afterwards remember the last state. A timer that ran out while
-        // the app was closed has done its job: the note stays down.
-        var restore = UserDefaults.standard.object(forKey: "visible") as? Bool ?? true
+        // New people get the tour first. People who had the app before there was a tour do not.
+        let defaults = UserDefaults.standard
+        let isNew = defaults.object(forKey: "visible") == nil && !defaults.bool(forKey: "welcomed")
+        defaults.set(true, forKey: "welcomed")
+        // Remember the last state. A timer that ran out while the app was closed has done its job:
+        // the note stays down.
+        var restore = defaults.bool(forKey: "visible")
         if let hideAt, hideAt <= Date() {
             setTimer(nil)
             restore = false
@@ -1041,6 +996,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 if !self.receivedLink { self.setVisible(true) }
             }
         }
+        if isNew {
+            // A link that started the app wants the note now, not a tour.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
+                if !self.receivedLink { self.showWelcome() }
+            }
+        }
         // After the note, so that the updater knows whether it is showing.
         DispatchQueue.main.asyncAfter(deadline: .now() + 1) { self.updates.start() }
     }
@@ -1048,6 +1009,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     /// The app has no visible menu bar of its own, but text fields still route ⌘A, ⌘C, ⌘V,
     /// ⌘X and ⌘Z through the main menu, so the edit window needs an Edit menu to exist.
     private func installEditMenu() {
+        let window = NSMenu(title: "Window")
+        window.addItem(withTitle: "Close", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
         let edit = NSMenu(title: "Edit")
         edit.addItem(withTitle: "Undo", action: Selector(("undo:")), keyEquivalent: "z")
         let redo = edit.addItem(withTitle: "Redo", action: Selector(("redo:")), keyEquivalent: "z")
@@ -1059,9 +1022,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         edit.addItem(withTitle: "Select All", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
 
         let main = NSMenu()
-        let item = NSMenuItem()
-        item.submenu = edit
-        main.addItem(item)
+        for menu in [edit, window] {
+            let item = NSMenuItem()
+            item.submenu = menu
+            main.addItem(item)
+        }
         NSApp.mainMenu = main
     }
 
@@ -1099,9 +1064,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         menu.addItem(.separator())
 
-        // The things that are set once and then left alone live in one submenu.
-        let settings = NSMenuItem(title: "Settings", action: nil, keyEquivalent: "")
-        settings.submenu = settingsMenu()
+        let settings = NSMenuItem(title: "Settings…", action: #selector(showSettings), keyEquivalent: ",")
+        settings.target = self
         menu.addItem(settings)
 
         if updates.isAvailable {
@@ -1115,6 +1079,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         helpMenu.addItem(NSMenuItem(title: "Hands Off \(Self.version)", action: nil, keyEquivalent: ""))
         helpMenu.addItem(.separator())
         for (title, action) in [
+            ("Welcome Tour…", #selector(showWelcome)),
             ("What's New…", #selector(showChangelog)),
             ("Report a Bug…", #selector(reportBug)),
             ("Suggest an Idea…", #selector(suggestIdea)),
@@ -1126,31 +1091,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         help.submenu = helpMenu
         menu.addItem(help)
 
+        if Coffee.page != nil {
+            let coffee = NSMenuItem(title: "Buy Me a Coffee…", action: #selector(showCoffee), keyEquivalent: "")
+            coffee.target = self
+            menu.addItem(coffee)
+        }
+
         menu.addItem(.separator())
         menu.addItem(NSMenuItem(title: "Quit Hands Off", action: #selector(NSApplication.terminate(_:)), keyEquivalent: ""))
-    }
-
-    private func settingsMenu() -> NSMenu {
-        let menu = NSMenu()
-        func toggle(_ title: String, _ action: Selector, on: Bool, enabled: Bool = true, indent: Int = 0) {
-            let item = NSMenuItem(title: title, action: enabled ? action : nil, keyEquivalent: "")
-            item.target = self
-            item.state = on ? .on : .off
-            item.indentationLevel = indent
-            menu.addItem(item)
-        }
-        toggle("Fake Login Screen Instead of Note", #selector(toggleFakeLogin), on: model.fakeLogin)
-        toggle("Dim Screen After a Minute", #selector(toggleDim), on: dimWhenIdle)
-        toggle("Keep Awake While Showing", #selector(toggleKeepAwake), on: keepAwake)
-        if battery.exists {
-            toggle("But Not Below \(Battery.low)% Battery", #selector(toggleBatteryGuard), on: batteryGuard, enabled: keepAwake, indent: 1)
-        }
-        menu.addItem(.separator())
-        toggle("Open at Login", #selector(toggleLogin), on: SMAppService.mainApp.status == .enabled)
-        if updates.isAvailable {
-            toggle("Update Automatically", #selector(toggleUpdates), on: updates.isAutomatic)
-        }
-        return menu
     }
 
     private func timerMenu() -> NSMenu {
@@ -1216,8 +1164,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         setTimer(nil)
     }
 
-    /// "Back at 14:30" goes up, and comes down again at 14:30. The editor only changes what is
-    /// showing already; the menu also shows the note.
+    /// "Back at 14:30" goes up, and comes down again at 14:30. The settings window only changes
+    /// what is showing already; the menu also shows the note.
     fileprivate func putUpBack(in minutes: Int, show: Bool) {
         let time = ReadyNote.backTime(in: minutes)
         model.use(ReadyNote.back(at: time))
@@ -1546,38 +1494,78 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
     }
 
-    // MARK: Editor
+    // MARK: Windows
 
-    @objc private func editNote() {
-        if editorWindow == nil {
-            let window = NSWindow(
-                contentRect: .zero,
-                styleMask: [.titled, .closable],
-                backing: .buffered,
-                defer: false
-            )
-            window.title = "Edit Note"
-            window.isReleasedWhenClosed = false
-            // The note sits at status-bar level; keep the editor one above so it is never covered.
-            window.level = NSWindow.Level(rawValue: NSWindow.Level.statusBar.rawValue + 1)
-            window.contentView = NSHostingView(
-                rootView: EditorView(model: model, hotKey: hotKey, back: { [weak self] in self?.putUpBack(in: $0, show: false) }) { [weak window] in window?.close() }
-            )
-            window.setContentSize(window.contentView!.fittingSize)
-            window.center()
-            NotificationCenter.default.addObserver(
-                forName: NSWindow.willCloseNotification, object: window, queue: .main
-            ) { [weak self] _ in
-                if self?.hotKey.recording == true { self?.hotKey.stopRecording() }
-                // The window counts as visible until it has closed.
-                DispatchQueue.main.async { self?.updates.installIfIdle() }
-            }
-            editorWindow = window
+    @objc private func editNote() { openSettings(.note) }
+    @objc private func showSettings() { openSettings(page.tab) }
+    @objc private func showCoffee() { openSettings(.coffee) }
+
+    private func openSettings(_ tab: SettingsPage.Tab) {
+        page.tab = tab
+        if settingsWindow == nil {
+            settingsWindow = makeWindow("Hands Off Settings", SettingsView(page: page, model: model, hotKey: hotKey, options: options, actions: actions)) { [weak self] in self?.settingsWindow = nil }
+            // The note sits at status-bar level; stay one above, so that it never covers the window.
+            settingsWindow?.level = NSWindow.Level(rawValue: NSWindow.Level.statusBar.rawValue + 1)
         }
-        // The login screen would cover the editor, so only the note shows up as a live preview.
-        if !isVisible && !model.fakeLogin { setVisible(true) }
         NSApp.activate(ignoringOtherApps: true)
-        editorWindow?.makeKeyAndOrderFront(nil)
+        settingsWindow?.makeKeyAndOrderFront(nil)
+    }
+
+    @objc private func showWelcome() {
+        settingsWindow?.close()
+        if welcomeWindow == nil {
+            // An ordinary level: the note is supposed to come down in front of it.
+            welcomeWindow = makeWindow("Welcome to Hands Off", WelcomeView(model: model, hotKey: hotKey, options: options, actions: actions) { [weak self] in self?.welcomeWindow?.close() }) { [weak self] in
+                self?.welcomeWindow = nil
+                self?.model.tourText = nil
+            }
+        }
+        NSApp.activate(ignoringOtherApps: true)
+        welcomeWindow?.makeKeyAndOrderFront(nil)
+    }
+
+    private lazy var actions = Actions(
+        toggleFakeLogin: { [weak self] in self?.toggleFakeLogin() },
+        putUpBack: { [weak self] in self?.putUpBack(in: $0, show: false) },
+        showNote: { [weak self] in if self?.isVisible == false { self?.setVisible(true) } },
+        tour: { [weak self] in self?.showWelcome() },
+        checkForUpdates: { [weak self] in
+            self?.settingsWindow?.close() // it would cover the updater's own window
+            self?.updates.check()
+        },
+        changelog: { [weak self] in self?.showChangelog() },
+        bug: { [weak self] in self?.reportBug() },
+        idea: { [weak self] in self?.suggestIdea() }
+    )
+
+    /// Both windows are black from edge to edge. They are thrown away when they close, so the dots
+    /// cost nothing after that.
+    private func makeWindow<Content: View>(_ title: String, _ view: Content, closed: @escaping () -> Void) -> NSWindow {
+        let window = NSWindow(contentRect: NSRect(origin: .zero, size: Look.size), styleMask: [.titled, .closable, .miniaturizable, .fullSizeContentView], backing: .buffered, defer: false)
+        window.title = title
+        window.titleVisibility = .hidden
+        window.titlebarAppearsTransparent = true
+        window.isMovableByWindowBackground = true
+        window.isReleasedWhenClosed = false
+        window.appearance = NSAppearance(named: .darkAqua)
+        window.backgroundColor = .black
+        let host = NSHostingView(rootView: view)
+        host.sizingOptions = []
+        window.contentView = host
+        window.setContentSize(Look.size)
+        window.center()
+        var token: NSObjectProtocol?
+        token = NotificationCenter.default.addObserver(forName: NSWindow.willCloseNotification, object: window, queue: .main) { [weak self, weak window] _ in
+            if let token { NotificationCenter.default.removeObserver(token) }
+            if self?.hotKey.recording == true { self?.hotKey.stopRecording() }
+            // Let it finish closing first.
+            DispatchQueue.main.async {
+                window?.contentView = nil
+                closed()
+                self?.updates.installIfIdle()
+            }
+        }
+        return window
     }
 
     // MARK: Timer
@@ -1649,32 +1637,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     // MARK: Keep awake
 
-    @objc private func toggleKeepAwake() {
-        keepAwake.toggle()
-        UserDefaults.standard.set(keepAwake, forKey: "keepAwake")
-        updateSleepAssertion()
-    }
-
-    @objc private func toggleBatteryGuard() {
-        batteryGuard.toggle()
-        UserDefaults.standard.set(batteryGuard, forKey: "batteryGuard")
-        updateSleepAssertion()
-    }
-
-    @objc private func toggleDim() {
-        dimWhenIdle.toggle()
-        UserDefaults.standard.set(dimWhenIdle, forKey: "dimWhenIdle")
-        updateDimmer()
-    }
-
     private func updateDimmer() {
-        if isVisible && dimWhenIdle { dimmer.start() } else { dimmer.stop() }
+        if isVisible && options.dimWhenIdle { dimmer.start() } else { dimmer.stop() }
     }
 
     /// Hold off display sleep (and with it the screen saver and idle lock) while the note is
     /// showing. The system drops the assertion by itself if the app quits or crashes.
     private func updateSleepAssertion() {
-        let wanted = isVisible && keepAwake && !(batteryGuard && battery.isLow)
+        let wanted = isVisible && options.keepAwake && !(options.batteryGuard && battery.isLow)
         if wanted && sleepAssertion == 0 {
             let result = IOPMAssertionCreateWithName(
                 kIOPMAssertionTypePreventUserIdleDisplaySleep as CFString,
@@ -1694,13 +1664,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     // MARK: Updates and feedback
 
-    private static let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "?"
+    static let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "?"
     private static let repository = "https://github.com/benskaa/hands-off"
-
-    @objc private func toggleUpdates() {
-        updates.isAutomatic.toggle()
-        updates.installIfIdle()
-    }
 
     @objc private func showChangelog() {
         open("/blob/main/CHANGELOG.md")
@@ -1725,24 +1690,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         guard var url = URLComponents(string: Self.repository + path) else { return }
         if !query.isEmpty { url.queryItems = query.sorted { $0.key < $1.key }.map { URLQueryItem(name: $0.key, value: $0.value) } }
         if let url = url.url { NSWorkspace.shared.open(url) }
-    }
-
-    // MARK: Login item
-
-    @objc private func toggleLogin() {
-        do {
-            if SMAppService.mainApp.status == .enabled {
-                try SMAppService.mainApp.unregister()
-            } else {
-                try SMAppService.mainApp.register()
-            }
-        } catch {
-            let alert = NSAlert()
-            alert.messageText = "Couldn't change the login setting"
-            alert.informativeText = error.localizedDescription
-            NSApp.activate(ignoringOtherApps: true)
-            alert.runModal()
-        }
     }
 }
 

@@ -26,13 +26,19 @@ Or with [Homebrew](https://brew.sh): `brew install --cask benskaa/tap/hands-off`
 
 - **Fake login screen.** For people who don't read notes. See below.
 - **Links for scripts and agents.** `handsoff://show` and friends. See below.
-- **Dark screen, if you want it.** *Dim Screen After a Minute* darkens everything except the note when nobody touches the Mac. Any touch brings the light back.
-- **Battery guard, if you want it.** *But Not Below 20% Battery* lets a MacBook sleep before it runs flat.
+- **Dark screen, if you want it.** *Dim the screen* darkens everything except the note when nobody touches the Mac. Any touch brings the light back.
+- **Battery guard, if you want it.** *Save the last 20%* lets a MacBook sleep before it runs flat.
 - **Opens at login**, if you want it to, and remembers whether the note was up.
 - **Updates itself.** New versions install in the background, but never while the note or the fake login screen is up.
 - **Small and private.** No account and no special permissions. The only thing it goes online for is to look for updates on GitHub, and you can turn that off.
 
-<img src="media/editor.png" width="360" alt="The editor: note text, style, ink, paper and shortcut">
+### Settings
+
+Point at a setting, and 26,000 white dots act it out. Pick another paper, and the old sheet is torn off and a new one rolls down. None of this is necessary.
+
+<p align="center"><img src="media/settings.webp" width="100%" alt="The settings window. A yellow note is torn off and a pink one rolls down. Then white dots turn into a hand, an eye that closes and opens, a moon, a padlock and a key"></p>
+
+The first time you open Hands Off, a short tour lets you write your note and try the shortcut. You can take it again from **Help → Welcome Tour…**.
 
 ### Control it from a script
 
@@ -61,11 +67,11 @@ Options for `show`, all optional:
 | `paper` | `paper=Yellow` | `White`, `Yellow`, `Pink`, `Green`, `Blue` or `Orange`. |
 | `mode` | `mode=login` | `note` or `login`. |
 
-What you send is kept, like what you type in the editor. A link it cannot read, such as `for=soon`, does nothing. Use `-g` with `open` so the app does not jump to the front. Any program on your Mac can send these links, so they are no lock. They are a convenience.
+What you send is kept, like what you type in the settings. A link it cannot read, such as `for=soon`, does nothing. Use `-g` with `open` so the app does not jump to the front. Any program on your Mac can send these links, so they are no lock. They are a convenience.
 
 ### Fake login screen
 
-Turn on **Fake Login Screen Instead of Note**, and Hands Off covers every display with a lookalike of the macOS lock screen: your own wallpaper blurred, the clock, your account picture and name, a password field and the Sleep, Restart and Shut Down buttons. On a Mac with Touch ID it also says *Touch ID or Enter Password*. The buttons do nothing. It catches the keyboard and mouse, so nothing reaches your apps. Every password is wrong.
+Turn on **Fake login screen** in the settings, and Hands Off covers every display with a lookalike of the macOS lock screen: your own wallpaper blurred, the clock, your account picture and name, a password field and the Sleep, Restart and Shut Down buttons. On a Mac with Touch ID it also says *Touch ID or Enter Password*. The buttons do nothing. It catches the keyboard and mouse, so nothing reaches your apps. Every password is wrong.
 
 ![The fake login screen, with a clock and a password field](media/login.png)
 
@@ -89,7 +95,7 @@ If somebody tried, a small note tells you when you come back: how many passwords
 3. Open it. macOS stops it the first time, because the app is not notarized by Apple. Click **Done**.
 4. Go to **System Settings → Privacy & Security**, scroll down and click **Open Anyway**. You only do this once.
 
-The note rolls down, and a small taped-up note appears in the menu bar. Everything is in its menu.
+A short tour starts, and a small taped-up note appears in the menu bar. Everything is in its menu.
 
 Prefer to build it yourself? Then macOS has nothing to stop.
 
@@ -108,21 +114,21 @@ Drag **Hands Off** from the `build` folder to **Applications**.
 
 ### Updates
 
-Hands Off looks for a new version once a day and installs it when nothing is showing. Each update must carry the right signature, or it is refused. To decide for yourself, turn off **Settings → Update Automatically** and use **Check for Updates…**.
+Hands Off looks for a new version once a day and installs it when nothing is showing. Each update must carry the right signature, or it is refused. To decide for yourself, turn off **Update by itself** in the settings and use **Check for Updates…**.
 
 The [changelog](CHANGELOG.md) says what is new. Version 1.0 has no updater, so if you have that one, download the latest version by hand once.
 
 ### Uninstall
 
-Turn off **Settings → Open at Login**, choose **Quit Hands Off**, and move the app to the Trash. To remove the settings too, run `defaults delete local.handsoff.note`.
+Turn off **Open at login** in the settings, choose **Quit Hands Off**, and move the app to the Trash. To remove the settings too, run `defaults delete local.handsoff.note`.
 
 ## Good to know
 
 - **Closing the lid still puts a MacBook to sleep.** Leave it open.
-- **Keep Awake While Showing** is on from the start. Turn it off in **Settings** if you only want the note.
-- On battery, the screen stays on for as long as the note is up. Plug in for long jobs, or turn on **But Not Below 20% Battery**. Below that, the Mac may sleep, and your jobs stop with it.
+- **Keep the Mac awake** is on from the start. Turn it off in the settings if you only want the note.
+- On battery, the screen stays on for as long as the note is up. Plug in for long jobs, or turn on **Save the last 20%**. Below that, the Mac may sleep, and your jobs stop with it.
 - The dark screen also turns down the backlight on displays that allow it. Your old brightness comes back afterwards.
-- If the shortcut belongs to another app, the editor says *Already in use*. Record a different one.
+- If the shortcut belongs to another app, the settings say *Already in use*. Record a different one.
 
 ## Bugs and ideas
 
@@ -132,17 +138,21 @@ Choose **Help → Report a Bug…** in the menu. It opens a form with your app a
 
 | | |
 |---|---|
-| `Sources/main.swift` | The app: menu, editor, timer, shortcut, fake login screen |
+| `Sources/main.swift` | The app: menu, timer, shortcut, fake login screen |
+| `Sources/Settings.swift` | The settings window |
+| `Sources/Welcome.swift` | The tour for new users |
+| `Sources/Dots.swift` | The white dots and the shapes they take, drawn with Metal |
 | `Sources/Note.swift` | The note on a display. It is drawn live while it moves, and is a still picture while it hangs. |
 | `Sources/Paper.swift` | The sheet of paper in 3D: how it bends, falls and catches the light, drawn with Metal |
 | `Paper/` | Light, tape, shadow and resting shape, made in [Blender](https://www.blender.org) by `Tools/paper.py` and packed by `Tools/pack_paper.py` |
+| `Dots/hand.bin` | The hand from the film as points, made from the web page's hand by `Tools/hand_points.py` |
 | `build.sh` | Builds a universal app into `build/`. Downloads [Sparkle](https://sparkle-project.org), the updater, the first time. |
 | `release.sh` | Publishes a new version, tells installed copies about it and updates the [Homebrew tap](https://github.com/benskaa/homebrew-tap) |
 | `AppIcon.icon/` | The app icon in layers, for macOS 26 and newer. `Icon/Assets.car` is the compiled version. The *App icon* workflow makes it, so you do not need Xcode. |
 | `Tools/make_icon.swift` | Draws the app icon for older versions of macOS |
 | `Tools/note_demo.swift` | Makes pictures and films of the note without the app |
 | `docs/` | The [web page](https://benskaa.github.io/hands-off/), the film and the update feed. Plain HTML, CSS and JavaScript, nothing to build. |
-| `Fonts/` | [Caveat](https://github.com/googlefonts/caveat) and [Reenie Beanie](https://fonts.google.com/specimen/Reenie+Beanie), both under the SIL Open Font License |
+| `Fonts/` | [Caveat](https://github.com/googlefonts/caveat), [Reenie Beanie](https://fonts.google.com/specimen/Reenie+Beanie), and [Overused Grotesk](https://github.com/RandomMaerks/Overused-Grotesk) for the windows, all under the SIL Open Font License |
 
 The handwriting in the film is Biro Script Plus by [ingoFonts](http://www.ingofonts.com), a commercial font that is not included. If you have it installed, Hands Off uses it.
 
