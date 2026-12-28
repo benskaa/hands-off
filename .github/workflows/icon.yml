@@ -1,0 +1,23 @@
+# Renders and compiles AppIcon.icon with Apple's tools. Run by hand: gh workflow run icon.yml
+name: App icon
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  icon:
+    runs-on: macos-26
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            AppIcon.icon
+            Tools
+      - name: Render and compile
+        run: zsh Tools/icon_ci.sh out
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: icon
+          path: out
+          retention-days: 7

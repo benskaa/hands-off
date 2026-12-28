@@ -24,7 +24,7 @@ fi
 
 # Universal binary, so it runs on both Apple silicon and Intel Macs.
 for ARCH in arm64 x86_64; do
-  swiftc -O -swift-version 5 -target "$ARCH-apple-macosx13.0" Sources/main.swift -o "$STAGE/HandsOff-$ARCH" \
+  swiftc -O -swift-version 5 -target "$ARCH-apple-macosx13.0" Sources/*.swift -o "$STAGE/HandsOff-$ARCH" \
     -F "$CACHE" -framework Sparkle -Xlinker -rpath -Xlinker @executable_path/../Frameworks
 done
 lipo -create "$STAGE"/HandsOff-* -output "$APP/Contents/MacOS/HandsOff"
@@ -32,7 +32,9 @@ rm "$STAGE"/HandsOff-*
 cp Info.plist "$APP/Contents/Info.plist"
 mkdir -p "$APP/Contents/Resources"
 # Fonts and their licence texts.
-cp Fonts/* AppIcon.icns "$APP/Contents/Resources/"
+cp Fonts/* AppIcon.icns Icon/Assets.car "$APP/Contents/Resources/"
+# The light, tape and shadow of the paper, made by Tools/paper.py.
+ditto Paper "$APP/Contents/Resources/Paper"
 cp "$CACHE/LICENSE" "$APP/Contents/Resources/Sparkle-LICENSE.txt"
 mkdir -p "$APP/Contents/Frameworks"
 ditto "$CACHE/Sparkle.framework" "$APP/Contents/Frameworks/Sparkle.framework"

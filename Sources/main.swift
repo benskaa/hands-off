@@ -12,19 +12,18 @@ import SwiftUI
 
 struct PaperColor: Identifiable, Equatable {
     let id: String
+    /// The paper itself, before any light falls on it.
+    let sheet: SIMD3<Float>
     let top: Color
     let bottom: Color
 
-    /// Copy paper has no glue strip.
-    var isSticky: Bool { id != "White" }
-
     static let all: [PaperColor] = [
-        .init(id: "White", top: Color(red: 0.965, green: 0.965, blue: 0.96), bottom: Color(red: 0.94, green: 0.94, blue: 0.935)),
-        .init(id: "Yellow", top: Color(red: 1.00, green: 0.95, blue: 0.55), bottom: Color(red: 0.99, green: 0.86, blue: 0.33)),
-        .init(id: "Pink", top: Color(red: 1.00, green: 0.72, blue: 0.82), bottom: Color(red: 0.98, green: 0.55, blue: 0.72)),
-        .init(id: "Green", top: Color(red: 0.80, green: 0.96, blue: 0.62), bottom: Color(red: 0.64, green: 0.88, blue: 0.45)),
-        .init(id: "Blue", top: Color(red: 0.68, green: 0.89, blue: 1.00), bottom: Color(red: 0.48, green: 0.78, blue: 0.97)),
-        .init(id: "Orange", top: Color(red: 1.00, green: 0.80, blue: 0.50), bottom: Color(red: 0.99, green: 0.66, blue: 0.30)),
+        .init(id: "White", sheet: .init(0.955, 0.955, 0.945), top: Color(red: 0.965, green: 0.965, blue: 0.96), bottom: Color(red: 0.94, green: 0.94, blue: 0.935)),
+        .init(id: "Yellow", sheet: .init(1.000, 0.882, 0.302), top: Color(red: 1.00, green: 0.95, blue: 0.55), bottom: Color(red: 0.99, green: 0.86, blue: 0.33)),
+        .init(id: "Pink", sheet: .init(0.990, 0.610, 0.750), top: Color(red: 1.00, green: 0.72, blue: 0.82), bottom: Color(red: 0.98, green: 0.55, blue: 0.72)),
+        .init(id: "Green", sheet: .init(0.690, 0.900, 0.500), top: Color(red: 0.80, green: 0.96, blue: 0.62), bottom: Color(red: 0.64, green: 0.88, blue: 0.45)),
+        .init(id: "Blue", sheet: .init(0.540, 0.800, 0.970), top: Color(red: 0.68, green: 0.89, blue: 1.00), bottom: Color(red: 0.48, green: 0.78, blue: 0.97)),
+        .init(id: "Orange", sheet: .init(1.000, 0.700, 0.360), top: Color(red: 1.00, green: 0.80, blue: 0.50), bottom: Color(red: 0.99, green: 0.66, blue: 0.30)),
     ]
 
     static func named(_ name: String) -> PaperColor {
@@ -34,13 +33,14 @@ struct PaperColor: Identifiable, Equatable {
 
 struct InkColor: Identifiable, Equatable {
     let id: String
-    let color: Color
+    let ink: SIMD3<Float>
+    var color: Color { Color(red: Double(ink.x), green: Double(ink.y), blue: Double(ink.z)) }
 
     static let all: [InkColor] = [
-        .init(id: "Blue", color: Color(red: 0.09, green: 0.17, blue: 0.55)),
-        .init(id: "Black", color: Color(red: 0.10, green: 0.10, blue: 0.12)),
-        .init(id: "Red", color: Color(red: 0.78, green: 0.10, blue: 0.12)),
-        .init(id: "Green", color: Color(red: 0.05, green: 0.42, blue: 0.22)),
+        .init(id: "Blue", ink: .init(0.09, 0.17, 0.55)),
+        .init(id: "Black", ink: .init(0.10, 0.10, 0.12)),
+        .init(id: "Red", ink: .init(0.78, 0.10, 0.12)),
+        .init(id: "Green", ink: .init(0.05, 0.42, 0.22)),
     ]
 
     static func named(_ name: String) -> InkColor {
@@ -82,12 +82,13 @@ final class NoteModel: ObservableObject {
     @Published var styleName: String { didSet { defaults.set(styleName, forKey: "style") } }
     /// Show a fake login screen instead of the note.
     @Published var fakeLogin: Bool { didSet { defaults.set(fakeLogin, forKey: "fakeLogin") } }
-    /// Drives the drop-down animation; the window itself is managed by AppDelegate.
-    @Published var shown = false
 
     init() {
         text = defaults.string(forKey: "text") ?? "Don't touch\nmy computer!"
-        colorName = defaults.string(forKey: "color") ?? "White"
+        // The standard paper was white before version 1.4. People who had it then keep it.
+        let color = defaults.string(forKey: "color") ?? (defaults.object(forKey: "visible") == nil ? "Yellow" : "White")
+        defaults.set(color, forKey: "color")
+        colorName = color
         inkName = defaults.string(forKey: "ink") ?? "Blue"
         styleName = defaults.string(forKey: "style") ?? "Bold"
         fakeLogin = defaults.bool(forKey: "fakeLogin")
@@ -318,15 +319,7 @@ final class HotKey: ObservableObject {
     }
 }
 
-// MARK: - Note view
-
-enum Layout {
-    /// A4 landscape proportions (297 : 210).
-    static let note = CGSize(width: 800, height: 566)
-    static let window = CGSize(width: 900, height: 680)
-    /// How far the tape reaches above the top edge of the paper.
-    static let overlap: CGFloat = 10
-}
+// MARK: - Handwriting
 
 extension Text {
     /// Slanted letters reach outside their line box and get cut off. An invisible full stop on
@@ -336,53 +329,6 @@ extension Text {
         return text.components(separatedBy: "\n").enumerated().reduce(Text("")) { note, line in
             note + Text(line.offset == 0 ? "" : "\n") + edge + Text(line.element) + edge
         }
-    }
-}
-
-struct NoteView: View {
-    @ObservedObject var model: NoteModel
-
-    var body: some View {
-        let paper = PaperColor.named(model.colorName)
-
-        ZStack(alignment: .top) {
-            ZStack(alignment: .top) {
-                Rectangle()
-                    .fill(LinearGradient(colors: [paper.top, paper.bottom], startPoint: .top, endPoint: .bottom))
-                // The glue strip along the top of a sticky note.
-                Rectangle()
-                    .fill(Color.black.opacity(paper.isSticky ? 0.05 : 0))
-                    .frame(height: 68)
-                Text.handwritten(model.text)
-                    .accessibilityLabel(model.text)
-                    .font(.custom(FontStyle.named(model.styleName).resolvedName, size: 150))
-                    .minimumScaleFactor(0.15)
-                    .multilineTextAlignment(.center)
-                    .foregroundColor(InkColor.named(model.inkName).color)
-                    .padding(.horizontal, 56)
-                    .padding(.top, 70)
-                    .padding(.bottom, 44)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-            }
-            .frame(width: Layout.note.width, height: Layout.note.height)
-            .shadow(color: .black.opacity(0.28), radius: 14, x: 0, y: 12)
-
-            // Tape holding the note to the menu bar.
-            Rectangle()
-                .fill(Color.white.opacity(0.55))
-                .overlay(Rectangle().stroke(Color.black.opacity(0.08), lineWidth: 0.5))
-                .frame(width: 130, height: 26)
-                .rotationEffect(.degrees(1.5))
-                .offset(y: -Layout.overlap)
-        }
-        .padding(.top, Layout.overlap)
-        .rotationEffect(.degrees(model.shown ? -2 : -14), anchor: .top)
-        .offset(y: model.shown ? 0 : -(Layout.note.height + 80))
-        .animation(
-            model.shown ? .interpolatingSpring(stiffness: 110, damping: 9) : .easeIn(duration: 0.25),
-            value: model.shown
-        )
-        .frame(width: Layout.window.width, height: Layout.window.height, alignment: .top)
     }
 }
 
@@ -1000,11 +946,16 @@ final class Updates: NSObject, SPUUpdaterDelegate, SPUStandardUserDriverDelegate
 
 // MARK: - App
 
+/// Holds the note on one display.
+final class NotePanel: NSPanel {
+    var note: NoteView!
+}
+
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let model = NoteModel()
     private var statusItem: NSStatusItem!
     /// One note per display, since every display has its own menu bar.
-    private var notePanels: [NSPanel] = []
+    private var notePanels: [NotePanel] = []
     private var editorWindow: NSWindow?
     private var isVisible = false
     private var keepAwake = UserDefaults.standard.object(forKey: "keepAwake") as? Bool ?? true
@@ -1059,7 +1010,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         dimmer.bright = { [weak self] in
             guard let self, !self.model.fakeLogin else { return [] }
-            return self.notePanels + [self.editorWindow].compactMap { $0 }.filter(\.isVisible)
+            return self.notePanels.map { $0 as NSWindow } + [self.editorWindow].compactMap { $0 }.filter(\.isVisible)
         }
         battery.changed = { [weak self] in self?.updateSleepAssertion() }
         battery.start()
@@ -1072,6 +1023,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             self, selector: #selector(checkTimer), name: NSWorkspace.didWakeNotification, object: nil
         )
 
+        NoteView.prepare()
         updateIcon()
         // Show on first launch, afterwards remember the last state. A timer that ran out while
         // the app was closed has done its job: the note stays down.
@@ -1274,36 +1226,38 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     private func updateIcon() {
-        statusItem.button?.image = Self.stopSign(filled: isVisible)
+        statusItem.button?.image = Self.noteIcon(filled: isVisible)
         statusItem.button?.setAccessibilityLabel(model.fakeLogin ? "Hands Off login screen" : "Hands Off note")
     }
 
-    /// A small stop sign for the menu bar: solid while the note is showing, outlined when hidden.
-    private static func stopSign(filled: Bool) -> NSImage {
-        let image = NSImage(size: NSSize(width: 18, height: 18), flipped: false) { rect in
-            let center = CGPoint(x: rect.midX, y: rect.midY)
-            // Spelled out step by step: newer Swift toolchains time out on the one-line version.
-            let inset: Double = filled ? 7.5 : 6.9
-            let radius = CGFloat(inset / cos(Double.pi / 8))
-            let sign = NSBezierPath()
-            for i in 0..<8 {
-                let angle = Double.pi / 8 + Double(i) * Double.pi / 4
-                let point = CGPoint(x: center.x + radius * CGFloat(cos(angle)), y: center.y + radius * CGFloat(sin(angle)))
-                if i == 0 { sign.move(to: point) } else { sign.line(to: point) }
+    /// The taped-up note for the menu bar: solid while the note is showing, outlined when hidden.
+    private static func noteIcon(filled: Bool) -> NSImage {
+        let image = NSImage(size: NSSize(width: 20, height: 18), flipped: true) { _ in
+            // Same shape as the app icon, with more tape. Everything turns around the middle of the note's top edge.
+            func turned(_ rect: NSRect, by degrees: CGFloat) -> NSBezierPath {
+                let path = NSBezierPath(rect: rect)
+                var turn = AffineTransform(translationByX: 9.5, byY: 3.4)
+                turn.rotate(byDegrees: degrees)
+                path.transform(using: turn)
+                return path
             }
-            sign.close()
-            let bar = NSBezierPath(roundedRect: NSRect(x: 5, y: 7.75, width: 8, height: 2.5), xRadius: 0.6, yRadius: 0.6)
+            let line: CGFloat = 1.3
+            let note = NSRect(x: -7.75, y: 0, width: 15.5, height: 12.4)
+            let tape = NSRect(x: -2.75, y: -1.6, width: 5.5, height: 3.2)
 
             NSColor.black.set()
             if filled {
-                sign.fill()
-                NSGraphicsContext.current?.compositingOperation = .destinationOut
-                bar.fill()
+                turned(note, by: -5).fill()
             } else {
-                sign.lineWidth = 1.3
-                sign.stroke()
-                bar.fill()
+                let outline = turned(note.insetBy(dx: line / 2, dy: line / 2), by: -5)
+                outline.lineWidth = line
+                outline.stroke()
             }
+            // A clear gap around the tape, or it melts into the note.
+            NSGraphicsContext.current?.compositingOperation = .destinationOut
+            turned(tape.insetBy(dx: -1.2, dy: -1.2), by: 3).fill()
+            NSGraphicsContext.current?.compositingOperation = .sourceOver
+            turned(tape, by: 3).fill()
             return true
         }
         image.isTemplate = true
@@ -1328,34 +1282,37 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 presentLock()
             } else {
                 reposition()
-                DispatchQueue.main.async { self.model.shown = true }
                 startHoverTracking()
             }
         } else {
             setTimer(nil)
-            model.shown = false
-            hoverTimer?.invalidate()
-            hoverTimer = nil
+            stopHoverTracking()
             endLock()
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
-                guard !self.isVisible else { return }
-                self.notePanels.forEach { $0.orderOut(nil) }
-                self.lockPanels.forEach { $0.orderOut(nil) }
-                self.lockPanels = []
-                self.showReport()
-                self.updates.installIfIdle()
+            if model.fakeLogin {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { self.cleanUp() }
+            } else {
+                // Every display drops its own note, and on a tall one that takes longer.
+                notePanels.forEach { $0.note.hide { [weak self] in self?.cleanUp() } }
             }
         }
+    }
+
+    /// The note or the login screen has left every display.
+    private func cleanUp() {
+        guard !isVisible, notePanels.allSatisfy(\.note.isGone) else { return }
+        notePanels.forEach { $0.orderOut(nil) }
+        lockPanels.forEach { $0.orderOut(nil) }
+        lockPanels = []
+        showReport()
+        updates.installIfIdle()
     }
 
     /// Switch between the note and the fake login screen. If one is showing, the other takes its place.
     @objc private func toggleFakeLogin() {
         if isVisible {
-            model.shown = false
-            hoverTimer?.invalidate()
-            hoverTimer = nil
+            stopHoverTracking()
             endLock()
-            notePanels.forEach { $0.orderOut(nil) }
+            notePanels.forEach { $0.note.remove(); $0.orderOut(nil) }
             lockPanels.forEach { $0.orderOut(nil) }
             lockPanels = []
         }
@@ -1374,30 +1331,36 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         hoverTimer = timer
     }
 
+    /// Also gives faded notes their colour back, so that they can be seen when they fall.
+    private func stopHoverTracking() {
+        hoverTimer?.invalidate()
+        hoverTimer = nil
+        fadedPanels = []
+        notePanels.forEach { fade($0, to: 1) }
+    }
+
+    private func fade(_ panel: NSPanel, to alpha: CGFloat) {
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = 0.18
+            panel.animator().alphaValue = alpha
+        }
+    }
+
     private func updateHover() {
         let mouse = NSEvent.mouseLocation
         for panel in notePanels {
-            let frame = panel.frame
-            let paper = NSRect(
-                x: frame.midX - Layout.note.width / 2,
-                y: frame.maxY - Layout.overlap - Layout.note.height,
-                width: Layout.note.width,
-                height: Layout.note.height + Layout.overlap
-            )
+            let paper = NoteView.paper.offsetBy(dx: panel.frame.midX, dy: panel.frame.maxY)
             let id = ObjectIdentifier(panel)
             let hovering = paper.contains(mouse)
             guard hovering != fadedPanels.contains(id) else { continue }
             if hovering { fadedPanels.insert(id) } else { fadedPanels.remove(id) }
-            NSAnimationContext.runAnimationGroup { context in
-                context.duration = 0.18
-                panel.animator().alphaValue = hovering ? 0.15 : 1
-            }
+            fade(panel, to: hovering ? 0.15 : 1)
         }
     }
 
-    private func makePanel() -> NSPanel {
-        let panel = NSPanel(
-            contentRect: NSRect(origin: .zero, size: Layout.window),
+    private func makePanel() -> NotePanel {
+        let panel = NotePanel(
+            contentRect: .zero,
             styleMask: [.borderless, .nonactivatingPanel],
             backing: .buffered,
             defer: false
@@ -1409,7 +1372,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         panel.ignoresMouseEvents = true
         panel.hidesOnDeactivate = false
         panel.collectionBehavior = [.canJoinAllSpaces, .stationary, .fullScreenAuxiliary, .ignoresCycle]
-        panel.contentView = NSHostingView(rootView: NoteView(model: model))
+        panel.note = NoteView(model: model)
+        panel.contentView = panel.note
         return panel
     }
 
@@ -1562,20 +1526,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
     }
 
-    /// Hang a note from the menu bar of every display, centred horizontally.
+    /// Hang a note from the menu bar of every display. The window covers the whole display, because
+    /// the note falls all the way down when it comes off.
     private func repositionNotes() {
         let screens = NSScreen.screens
-        while notePanels.count > screens.count { notePanels.removeLast().orderOut(nil) }
+        while notePanels.count > screens.count {
+            let panel = notePanels.removeLast()
+            panel.note.remove()
+            panel.orderOut(nil)
+            cleanUp() // it may have been the last one still falling
+        }
         while notePanels.count < screens.count { notePanels.append(makePanel()) }
 
-        let size = Layout.window
         for (panel, screen) in zip(notePanels, screens) {
-            let bounds = screen.frame
-            let x = bounds.midX - size.width / 2
-            // Flush with the top of the screen, so the tape sticks over the menu bar.
-            let top = bounds.maxY
-            panel.setFrame(NSRect(x: x, y: top - size.height, width: size.width, height: size.height), display: true)
-            if isVisible { panel.orderFrontRegardless() }
+            panel.setFrame(screen.frame, display: true)
+            guard isVisible else { continue }
+            panel.orderFrontRegardless()
+            panel.note.show()
         }
     }
 

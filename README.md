@@ -1,6 +1,6 @@
 <a href="https://benskaa.github.io/hands-off/#film"><img src="media/film-preview.webp" width="100%" alt="The Hands Off film: AI agents work through the night on a Mac, until a hand reaches for the keyboard and a yellow note slams down"></a>
 
-<p align="center"><a href="https://benskaa.github.io/hands-off/#film"><b>▶ Watch the film with sound</b></a> (60 seconds) or <a href="https://benskaa.github.io/hands-off/"><b>try the interactive version</b></a></p>
+<p align="center"><a href="https://benskaa.github.io/hands-off/#film"><b>▶ Watch the film with sound</b></a> (60 seconds) or <a href="https://benskaa.github.io/hands-off/"><b>see the web page</b></a></p>
 
 # Hands Off
 
@@ -12,15 +12,18 @@ Your AI agents, builds and renders can work without you. They only need a Mac th
 
 Or with [Homebrew](https://brew.sh): `brew install --cask benskaa/tap/hands-off`
 
-![Three notes: white, yellow and pink paper, each with its own handwriting and ink](media/notes.png)
+<p align="center"><img src="media/note.webp" width="100%" alt="A yellow paper note rolls down from the top of the screen and swings into place. Then the tape is torn off and the note falls down"></p>
 
 ## Features
 
-- **A note on every screen.** It drops down from the top of each display. Clicks go through it, and it fades while the pointer is over it, so you can still use what is underneath.
+- **A note on every screen.** A sheet of paper rolls down from the top of each display, held by a strip of tape. Hide it, and the tape is torn off and the sheet falls. With *Reduce Motion* on, it only fades. Clicks go through it, and it fades while the pointer is over it, so you can still use what is underneath.
 - **Stays awake.** While the note is up, the display does not sleep, the screen saver does not start and the Mac does not lock itself for being idle. Your agents keep running.
 - **A timer.** *Show For* puts the note up for 30 minutes to 8 hours, and takes it down by itself. A *Back In* note comes down at the time it names.
 - **One shortcut.** <kbd>⌃</kbd><kbd>⌥</kbd><kbd>⌘</kbd><kbd>H</kbd> shows and hides it from any app. You can record another one.
 - **Your words.** Write your own text, or pick a ready-made note such as *Agents at work* or *Back at 14:30*. Your own text is kept. Choose from three handwriting styles, four ink colours and six papers.
+
+![Three notes: white, yellow and pink paper, each with its own handwriting and ink](media/notes.png)
+
 - **Fake login screen.** For people who don't read notes. See below.
 - **Links for scripts and agents.** `handsoff://show` and friends. See below.
 - **Dark screen, if you want it.** *Dim Screen After a Minute* darkens everything except the note when nobody touches the Mac. Any touch brings the light back.
@@ -86,7 +89,7 @@ If somebody tried, a small note tells you when you come back: how many passwords
 3. Open it. macOS stops it the first time, because the app is not notarized by Apple. Click **Done**.
 4. Go to **System Settings → Privacy & Security**, scroll down and click **Open Anyway**. You only do this once.
 
-The note drops down, and a small stop sign appears in the menu bar. Everything is in its menu.
+The note rolls down, and a small taped-up note appears in the menu bar. Everything is in its menu.
 
 Prefer to build it yourself? Then macOS has nothing to stop.
 
@@ -129,16 +132,20 @@ Choose **Help → Report a Bug…** in the menu. It opens a form with your app a
 
 | | |
 |---|---|
-| `Sources/main.swift` | The whole app |
+| `Sources/main.swift` | The app: menu, editor, timer, shortcut, fake login screen |
+| `Sources/Note.swift` | The note on a display. It is drawn live while it moves, and is a still picture while it hangs. |
+| `Sources/Paper.swift` | The sheet of paper in 3D: how it bends, falls and catches the light, drawn with Metal |
+| `Paper/` | Light, tape, shadow and resting shape, made in [Blender](https://www.blender.org) by `Tools/paper.py` and packed by `Tools/pack_paper.py` |
 | `build.sh` | Builds a universal app into `build/`. Downloads [Sparkle](https://sparkle-project.org), the updater, the first time. |
 | `release.sh` | Publishes a new version, tells installed copies about it and updates the [Homebrew tap](https://github.com/benskaa/homebrew-tap) |
-| `Tools/make_icon.swift` | Draws the app icon |
-| `site/` | The [web page](https://benskaa.github.io/hands-off/): the film's 3D scenes, live, moved by scrolling. `site/build.sh` builds it into `docs/`. |
-| `docs/` | The built web page, the film and the update feed |
+| `AppIcon.icon/` | The app icon in layers, for macOS 26 and newer. `Icon/Assets.car` is the compiled version. The *App icon* workflow makes it, so you do not need Xcode. |
+| `Tools/make_icon.swift` | Draws the app icon for older versions of macOS |
+| `Tools/note_demo.swift` | Makes pictures and films of the note without the app |
+| `docs/` | The [web page](https://benskaa.github.io/hands-off/), the film and the update feed. Plain HTML, CSS and JavaScript, nothing to build. |
 | `Fonts/` | [Caveat](https://github.com/googlefonts/caveat) and [Reenie Beanie](https://fonts.google.com/specimen/Reenie+Beanie), both under the SIL Open Font License |
 
 The handwriting in the film is Biro Script Plus by [ingoFonts](http://www.ingofonts.com), a commercial font that is not included. If you have it installed, Hands Off uses it.
 
 ## Licence
 
-The code is under the [MIT licence](LICENSE): use it, change it and share it, as long as you keep the copyright notice. The fonts have their own licence, in `Fonts/`, and so does Sparkle (also MIT). The 3D scenes on the web page use [three.js](https://threejs.org) (MIT) and the font Overused Grotesk (SIL Open Font License). The film itself is not part of the MIT licence.
+The code is under the [MIT licence](LICENSE): use it, change it and share it, as long as you keep the copyright notice. The fonts have their own licence, in `Fonts/`, and so does Sparkle (also MIT). The web page uses the font Overused Grotesk (SIL Open Font License). The film itself is not part of the MIT licence.
