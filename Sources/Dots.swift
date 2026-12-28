@@ -38,6 +38,26 @@ struct Cloud {
     /// on top of the light of the room. Coordinates are about -1 to 1.
     typealias Surface = (inout Random) -> (F3, F3, Float)
 
+    /// A surface with its share of the dots, and the round bars it is made of, if any.
+    struct Part { var share: Float; var surface: Surface; var tubes: [Tube] = [] }
+
+    struct Tube {
+        var a: F3, b: F3, radius: Float
+
+        /// True if a dot at `p` is inside this tube, or behind it for somebody who looks along `view`.
+        func hides(_ p: F3, view: F3) -> Bool {
+            // The shortest way between the line of sight, which starts at the dot, and the middle of the tube.
+            let u = b - a, w = a - p, uu = dot(u, u), uv = dot(u, view), uw = dot(u, w), vw = dot(view, w)
+            let gap = uu - uv * uv
+            var k = gap > 1e-9 ? min(max((uv * vw - uw) / gap, 0), 1) : 0
+            var s = max(0, uv * k + vw)
+            k = uu > 1e-9 ? min(max((uv * s - uw) / uu, 0), 1) : 0
+            s = max(0, uv * k + vw)
+            let d = w + u * k - view * s
+            return dot(d, d) < radius * radius * 0.92
+        }
+    }
+
     struct Random: RandomNumberGenerator {
         var state: UInt64
         mutating func next() -> UInt64 {
@@ -53,9 +73,10 @@ struct Cloud {
 
     /// A shape made of surfaces, each with its share of the dots. `solid` says where you cannot look
     /// through it, so that the far side does not show.
-    private static func build(_ parts: [(share: Float, surface: Surface)], steam: Float = 0, turn: simd_quatf = simd_quatf(angle: 0, axis: F3(0, 1, 0)), size: Float = 0.40, spin: Float = 0, solid: ((F3) -> Bool)? = nil) -> Cloud {
+    private static func build(_ parts: [Part], steam: Float = 0, turn: simd_quatf = simd_quatf(angle: 0, axis: F3(0, 1, 0)), size: Float = 0.40, spin: Float = 0, solid: ((F3) -> Bool)? = nil) -> Cloud {
         var random = Random(state: 11)
         let total = parts.reduce(0) { $0 + $1.share }
+        let tubes = parts.flatMap(\.tubes)
         let sun = normalize(F3(-0.55, 0.65, 0.55))
         let view = turn.inverse.act(F3(0, 0, 1))
         var dots = [Dot]()
@@ -71,7 +92,7 @@ struct Cloud {
             let part = parts.first { pick -= $0.share; return pick <= 0 } ?? parts[parts.count - 1]
             let (p, n, glow) = part.surface(&random)
             let q = turn.act(p) * size, m = turn.act(n)
-            guard m.z > -0.05 else { continue }
+            guard m.z > -0.05, !tubes.contains(where: { $0.hides(p, view: view) }) else { continue }
             if let solid, (1...40).contains(where: { solid(p + view * (Float($0) * 0.05)) }) { continue }
             let light = powf(max(0, dot(m, sun)), 1.5) * 0.5 + glow
             dots.append(Dot(place: SIMD4(q.x, q.y, q.z - distance, light), facing: SIMD4(m.x, m.y, m.z, Kind.solid.rawValue)))
@@ -79,14 +100,25 @@ struct Cloud {
         return Cloud(dots: dots, spin: spin)
     }
 
-    /// A round bar along a line.
-    private static func bar(_ line: [F3], _ radius: Float, closed: Bool = false, glow: Float = 0.12) -> (share: Float, surface: Surface) {
+    /// A round bar along a line. Corners and ends are round too, so that the pieces join up.
+    private static func bar(_ line: [F3], _ radius: Float, closed: Bool = false, glow: Float = 0.12) -> Part {
         let line = closed ? line + [line[0]] : line
+        let tubes = (1..<line.count).map { Tube(a: line[$0 - 1], b: line[$0], radius: radius) }
+        var joints = closed ? [] : [line[0], line[line.count - 1]]
+        for i in line.indices.dropFirst().dropLast() where length(line[i + 1] - line[i]) > 1e-4 && length(line[i] - line[i - 1]) > 1e-4 {
+            if dot(normalize(line[i] - line[i - 1]), normalize(line[i + 1] - line[i])) < 0.9 { joints.append(line[i]) }
+        }
+        if closed { joints.append(line[0]) }
         var ends: [Float] = [0]
-        for i in 1..<line.count { ends.append(ends[i - 1] + distance3(line[i], line[i - 1])) }
-        let length = ends[ends.count - 1]
-        return (length * radius * 6 + 0.02, { random in
-            let at = random.unit() * length
+        for tube in tubes { ends.append(ends[ends.count - 1] + length(tube.b - tube.a)) }
+        // A ball has as much surface as a bar that is as long as the ball is wide.
+        let bars = ends[ends.count - 1], total = bars + Float(joints.count) * 2 * radius
+        return Part(share: total * radius * 6, surface: { random in
+            let at = random.unit() * total
+            if at >= bars {
+                let y = random.between(-1, 1), a = random.unit() * 2 * .pi, r = sqrt(1 - y * y), n = F3(cos(a) * r, y, sin(a) * r)
+                return (joints[min(Int((at - bars) / (2 * radius)), joints.count - 1)] + n * radius, n, glow)
+            }
             let i = min(max(1, ends.firstIndex { $0 >= at } ?? 1), line.count - 1)
             let k = (at - ends[i - 1]) / max(ends[i] - ends[i - 1], 1e-5)
             let along = normalize(line[i] - line[i - 1])
@@ -94,13 +126,11 @@ struct Cloud {
             let a = random.unit() * 2 * .pi
             let n = side * cos(a) + other * sin(a)
             return (line[i - 1] + (line[i] - line[i - 1]) * k + n * radius, n, glow)
-        })
+        }, tubes: tubes)
     }
 
-    private static func distance3(_ a: F3, _ b: F3) -> Float { length(a - b) }
-
-    private static func ball(_ middle: F3, _ radius: Float, share: Float, glow: Float = 0.1, where keep: @escaping (F3) -> Bool = { _ in true }) -> (share: Float, surface: Surface) {
-        (share, { random in
+    private static func ball(_ middle: F3, _ radius: Float, share: Float, glow: Float = 0.1, where keep: @escaping (F3) -> Bool = { _ in true }) -> Part {
+        Part(share: share, surface: { random in
             for _ in 0..<40 {
                 let y = random.between(-1, 1), a = random.unit() * 2 * .pi, r = sqrt(1 - y * y)
                 let n = F3(cos(a) * r, y, sin(a) * r)
@@ -111,22 +141,22 @@ struct Cloud {
     }
 
     /// A flat piece facing the camera.
-    private static func plate(share: Float, glow: Float, _ point: @escaping (inout Random) -> F3) -> (share: Float, surface: Surface) {
-        (share, { random in (point(&random), F3(0, 0, 1), glow) })
+    private static func plate(share: Float, glow: Float, _ point: @escaping (inout Random) -> F3) -> Part {
+        Part(share: share, surface: { random in (point(&random), F3(0, 0, 1), glow) })
     }
 
     /// A tube or cone around the upright axis.
-    private static func wall(_ bottom: Float, _ top: Float, from y0: Float, to y1: Float, share: Float, glow: Float = 0, inside: Bool = false) -> (share: Float, surface: Surface) {
-        (share, { random in
+    private static func wall(_ bottom: Float, _ top: Float, from y0: Float, to y1: Float, share: Float, glow: Float = 0, inside: Bool = false) -> Part {
+        Part(share: share, surface: { random in
             let k = random.unit(), a = random.unit() * 2 * .pi, r = bottom + (top - bottom) * k, n = F3(cos(a), 0, sin(a))
             return (F3(cos(a) * r, y0 + (y1 - y0) * k, sin(a) * r), inside ? -n : n, glow)
         })
     }
 
     /// The side between two outlines with the same number of points.
-    private static func band(_ front: [F3], _ back: [F3], share: Float, glow: Float) -> (share: Float, surface: Surface) {
+    private static func band(_ front: [F3], _ back: [F3], share: Float, glow: Float) -> Part {
         let middle = front.reduce(F3(0, 0, 0), +) / Float(front.count)
-        return (share, { r in
+        return Part(share: share, surface: { r in
             let i = Int(r.unit() * Float(front.count)), j = (i + 1) % front.count, k = r.unit()
             let a = front[i] + (front[j] - front[i]) * k, b = back[i] + (back[j] - back[i]) * k
             var n = normalize(cross(front[j] - front[i] + F3(1e-5, 1e-5, 0), back[i] - front[i]))
@@ -157,16 +187,16 @@ struct Cloud {
         case .eye(true):
             func lid(_ height: Float) -> [F3] { (0...40).map { let x = Float($0) / 20 - 1; return F3(x, height * powf(cos(x * .pi / 2), 0.85), -0.25 * x * x) } }
             let iris = plate(share: 0.75, glow: 0.42) { r in let a = r.unit() * 2 * .pi, d = sqrt(r.between(0.045, 0.168)); return F3(cos(a) * d, sin(a) * d + 0.03, 0.12 - 0.3 * d * d) }
-            let lashes = (-2...2).map { i -> (share: Float, surface: Surface) in
+            let lashes = (-2...2).map { i -> Part in
                 let x = Float(i) * 0.34, y = 0.66 * powf(cos(x * .pi / 2), 0.85)
-                return bar([F3(x, y + 0.1, -0.2 * x * x), F3(x * 1.28, y + 0.33 - abs(x) * 0.1, -0.2 * x * x)], 0.028)
+                return bar([F3(x, 0.62 / 0.66 * y, -0.25 * x * x), F3(x * 1.28, y + 0.30 - abs(x) * 0.1, -0.2 * x * x)], 0.03)
             }
             return build([bar(lid(0.62), 0.05), bar(lid(-0.52), 0.045), bar(arc(0.43, from: 0, to: 2 * .pi, middle: F3(0, 0.03, 0.08)), 0.035), iris, ball(F3(-0.09, 0.13, 0.12), 0.055, share: 0.08, glow: 1)] + lashes, turn: turned(-0.25, 0.05))
         case .eye(false):
             let lid = (0...40).map { i -> F3 in let x = Float(i) / 20 - 1; return F3(x, 0.05 - 0.4 * powf(cos(x * .pi / 2), 0.85), -0.25 * x * x) }
-            let lashes = (-2...2).map { i -> (share: Float, surface: Surface) in
+            let lashes = (-2...2).map { i -> Part in
                 let x = Float(i) * 0.36, y = 0.05 - 0.4 * powf(cos(x * .pi / 2), 0.85)
-                return bar([F3(x, y - 0.1, -0.2 * x * x), F3(x * 1.25, y - 0.33 + abs(x) * 0.1, -0.2 * x * x)], 0.028)
+                return bar([F3(x, y, -0.25 * x * x), F3(x * 1.25, y - 0.30 + abs(x) * 0.1, -0.2 * x * x)], 0.03)
             }
             return build([bar(lid, 0.05)] + lashes, turn: turned(-0.25, 0.05))
 
@@ -174,7 +204,7 @@ struct Cloud {
             let stars = [F3(0.62, 0.55, 0), F3(0.34, 0.12, 0.1), F3(0.80, -0.12, -0.1)].enumerated().map { ball($1, [0.055, 0.035, 0.04][$0], share: 0.05, glow: 0.8) }
             return build([ball(F3(-0.1, 0, 0), 0.85, share: 2, glow: 0.12) { p in p.z > -0.2 && length(F2(p.x - 0.42, p.y - 0.22)) > 0.72 }] + stars, turn: turned(0.1, 0))
         case .moon(false):
-            let rays = (0..<10).map { i -> (share: Float, surface: Surface) in
+            let rays = (0..<10).map { i -> Part in
                 let a = Float(i) * .pi / 5, d = F3(cos(a), sin(a), 0)
                 return bar([d * 0.72, d * (i % 2 == 0 ? 1.02 : 0.92)], 0.04, glow: 0.35)
             }
@@ -185,7 +215,7 @@ struct Cloud {
             func hoop(_ r: Float, _ y: Float) -> [F3] { arc(r, from: 0, to: 2 * .pi, middle: F3(0, y, 0), flat: true) }
             var parts = [wall(0.5, 0.5, from: y0, to: y1, share: 1.3, glow: 0.02), bar(hoop(0.5, y0), 0.025), bar(hoop(0.5, y1), 0.025), bar(hoop(0.2, y1 + 0.03), 0.02), bar(hoop(0.2, y1 + 0.17), 0.02), wall(0.2, 0.2, from: y1, to: y1 + 0.17, share: 0.12, glow: 0.1)]
             parts.append(wall(0.4, 0.4, from: y0 + 0.05, to: level, share: held ? 1.2 : 0.15, glow: 0.75))
-            parts.append((held ? 0.5 : 0.2, { r in let a = r.unit() * 2 * .pi, d = 0.4 * sqrt(r.unit()); return (F3(cos(a) * d, level, sin(a) * d), F3(0, 1, 0), 0.6) }))
+            parts.append(Part(share: held ? 0.5 : 0.2, surface: { r in let a = r.unit() * 2 * .pi, d = 0.4 * sqrt(r.unit()); return (F3(cos(a) * d, level, sin(a) * d), F3(0, 1, 0), 0.6) }))
             return build(parts, turn: turned(0, 0.32, -0.12))
 
         case .padlock(let shut):
@@ -210,19 +240,20 @@ struct Cloud {
             return build(parts, turn: turned(-0.42, 0.40, 0.05), solid: { let r = 0.56 + (0.20 - $0.z) * 0.4; return abs($0.x) < r && abs($0.y) < r && $0.z < 0.19 && $0.z > -0.26 })
 
         case .door(let open):
-            let w: Float = 1.0, h: Float = 1.8, angle: Float = open ? -1.15 : 0
+            let w: Float = 1.0, h: Float = 1.8, angle: Float = open ? 1.0 : 0
             func panel(_ x: Float, _ y: Float) -> F3 { F3(-w / 2 + cos(angle) * x, y, -sin(angle) * x) }
             let frame: [F3] = [F3(-w / 2 - 0.07, -h / 2, 0), F3(-w / 2 - 0.07, h / 2 + 0.07, 0), F3(w / 2 + 0.07, h / 2 + 0.07, 0), F3(w / 2 + 0.07, -h / 2, 0)]
             let facing = normalize(F3(sin(angle), 0, cos(angle)))
             var parts = [bar(frame, 0.045), bar([panel(0, -h / 2), panel(0, h / 2), panel(w, h / 2), panel(w, -h / 2)], 0.025, closed: true),
                          bar([panel(0.2, 0.1), panel(0.2, 0.7), panel(0.8, 0.7), panel(0.8, 0.1)], 0.014, closed: true), bar([panel(0.2, -0.7), panel(0.2, -0.1), panel(0.8, -0.1), panel(0.8, -0.7)], 0.014, closed: true),
                          ball(panel(0.88, -0.02) + facing * 0.06, 0.05, share: 0.08, glow: 0.8)]
-            parts.append((0.7, { r in (panel(r.unit() * w, r.between(-h / 2, h / 2)), facing, 0.05) }))
-            if open { parts.append((1.4, { r in let z = r.unit(); return (F3(r.between(-w / 2, w / 2) * (1 + 0.5 * z), -h / 2, z * 1.1), F3(0, 1, 0), 0.8 * (1 - z)) })) }
-            return build(parts, turn: turned(0.42, 0.2))
+            parts.append(Part(share: 0.7, surface: { r in (panel(r.unit() * w, r.between(-h / 2, h / 2)), facing, 0.05) }))
+            if open { parts.append(Part(share: 1.4, surface: { r in let z = r.unit(); return (F3(r.between(-w / 2, w / 2) * (1 + 0.5 * z), -h / 2, z * 1.1), F3(0, 1, 0), 0.8 * (1 - z)) })) }
+            // The wall around the frame, so that the open door does not show above it.
+            return build(parts, turn: turned(0.42, 0.2), solid: { $0.z < -0.045 && $0.z > -0.10 && ($0.y > h / 2 || abs($0.x) > w / 2 + 0.02) })
 
         case .arrows(let on):
-            let parts = [Float(0), .pi].flatMap { start -> [(share: Float, surface: Surface)] in
+            let parts = [Float(0), .pi].flatMap { start -> [Part] in
                 let from = start + 0.35, to = start + .pi - 0.25, tip = F3(cos(from), sin(from), 0) * 0.78
                 let back = F3(-sin(from), cos(from), 0), out = F3(cos(from), sin(from), 0)
                 return [bar(arc(0.78, from: from, to: to), 0.07), bar([tip + back * 0.24 + out * 0.26, tip - back * 0.05, tip + back * 0.24 - out * 0.26], 0.07)]
@@ -231,11 +262,11 @@ struct Cloud {
 
         case .cup:
             func hoop(_ r: Float, _ y: Float) -> [F3] { arc(r, from: 0, to: 2 * .pi, middle: F3(0, y, 0), flat: true) }
-            let handle = (0...30).map { i -> F3 in let a = -Float.pi / 2 + .pi * Float(i) / 30; return F3(0.50 + cos(a) * 0.32, 0.02 + sin(a) * 0.28, 0) }
+            let handle = [F3(0.40, -0.26, 0)] + (0...30).map { i -> F3 in let a = -Float.pi / 2 + .pi * Float(i) / 30; return F3(0.50 + cos(a) * 0.32, 0.02 + sin(a) * 0.28, 0) } + [F3(0.46, 0.30, 0)]
             return build([
                 wall(0.42, 0.56, from: -0.5, to: 0.42, share: 1.8, glow: 0.10), bar(hoop(0.56, 0.42), 0.03), bar(handle, 0.055), bar(hoop(0.42, -0.5), 0.02),
-                (0.8, { r in let a = r.unit() * 2 * .pi, d = 0.5 * sqrt(r.unit()); return (F3(cos(a) * d, 0.30, sin(a) * d), F3(0, 1, 0), 0.1) }),
-                bar(hoop(0.9, -0.5), 0.022), (0.5, { r in let a = r.unit() * 2 * .pi, d = sqrt(r.between(0.2, 0.8)); return (F3(cos(a) * d, -0.52 + 0.06 * d, sin(a) * d), normalize(F3(-cos(a) * 0.2, 1, -sin(a) * 0.2)), 0) }),
+                Part(share: 0.8, surface: { r in let a = r.unit() * 2 * .pi, d = 0.5 * sqrt(r.unit()); return (F3(cos(a) * d, 0.30, sin(a) * d), F3(0, 1, 0), 0.1) }),
+                bar(hoop(0.9, -0.5), 0.022), Part(share: 0.5, surface: { r in let a = r.unit() * 2 * .pi, d = sqrt(r.between(0.2, 0.8)); return (F3(cos(a) * d, -0.52 + 0.06 * d, sin(a) * d), normalize(F3(-cos(a) * 0.2, 1, -sin(a) * 0.2)), 0) }),
             ], steam: 0.10, turn: turned(-0.5, 0.42), size: 0.42, solid: { $0.y > -0.48 && $0.y < 0.27 && length(F2($0.x, $0.z)) < 0.40 + ($0.y + 0.5) * 0.15 })
 
         case .check: return build([bar([F3(-0.7, 0.0, 0), F3(-0.2, -0.5, 0.1), F3(0.8, 0.6, 0)], 0.09)], turn: turned(-0.3, 0.1))
@@ -430,7 +461,7 @@ private let dotShaders = """
 using namespace metal;
 struct Dot { float4 place; float4 facing; };
 struct Uniforms { float2 size, middle, pointer, sway; float time, morph, turnA, turnB, pixels, dim; };
-struct V { float4 pos [[position]]; float size [[point_size]]; float b; };
+struct V { float4 pos [[position]]; float size [[point_size]]; float b; float wide; };
 constant float FAR = 2.7, LENS = 3.732; // 30 degrees from top to bottom
 
 static float2 spun(float2 p, float a) { return float2(p.x * cos(a) - p.y * sin(a), p.x * sin(a) + p.y * cos(a)); }
@@ -462,9 +493,9 @@ vertex V dotV(uint i [[vertex_id]], const device Dot *a [[buffer(0)]], const dev
     float2 at = float2(p.x * LENS / wide, p.y * LENS) / w + u.middle;
     float2 d = at - u.pointer; d.x *= wide; float near = exp(-dot(d, d) * 26.); float2 e = normalize(d + .0001) * near * (.03 + .10 * r.w); e.x /= wide; at += e;
     float s = mix(x.size, y.size, k) * LENS / w * u.pixels / 2., fade = 1.; if (s < 1.6) { fade = s / 1.6; s = 1.6; }
-    o.pos = float4(at, .5, 1); o.size = min(s, 24.); o.b = mix(x.b, y.b, k) * fade * u.dim; if (o.b < .01) o.pos = float4(9, 9, 9, 1); return o;
+    o.pos = float4(at, .5, 1); o.size = min(s, 24.); o.wide = o.size; o.b = mix(x.b, y.b, k) * fade * u.dim; if (o.b < .01) o.pos = float4(9, 9, 9, 1); return o;
 }
 fragment float4 dotF(V v [[stage_in]], float2 c [[point_coord]]) {
-    float r = length(c - .5) * 2., a = 1. - smoothstep(1. - 1.6 / v.size, 1. + .4 / v.size, r); return float4(float3(v.b * a), 1);
+    float r = length(c - .5) * 2., a = 1. - smoothstep(max(0., 1. - 1.8 / v.wide), 1. + .3 / v.wide, r); return float4(float3(v.b * a), 1);
 }
 """
