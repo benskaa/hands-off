@@ -413,6 +413,7 @@ struct LockView: View {
                     .clipped()
                     .scaleEffect(1.08) // keeps the blurred edges off the screen
                     .blur(radius: 28)
+                    .background(Color.black) // Keep the desktop from showing through the blurred edges.
             } else {
                 LinearGradient(
                     colors: [Color(red: 0.15, green: 0.18, blue: 0.42), Color(red: 0.42, green: 0.22, blue: 0.50)],
