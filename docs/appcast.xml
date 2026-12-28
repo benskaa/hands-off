@@ -3,19 +3,19 @@
 <channel>
 <title>Hands Off</title>
 <item>
-<title>1.4</title>
-<pubDate>Mon, 28 Dec 2026 19:04:41 GMT</pubDate>
-<sparkle:version>5</sparkle:version>
-<sparkle:shortVersionString>1.4</sparkle:shortVersionString>
+<title>1.5</title>
+<pubDate>Mon, 28 Dec 2026 22:07:29 GMT</pubDate>
+<sparkle:version>6</sparkle:version>
+<sparkle:shortVersionString>1.5</sparkle:shortVersionString>
 <sparkle:minimumSystemVersion>13.0</sparkle:minimumSystemVersion>
 <sparkle:fullReleaseNotesLink>https://github.com/benskaa/hands-off/blob/main/CHANGELOG.md</sparkle:fullReleaseNotesLink>
 <description><![CDATA[<ul>
-<li><b>A real sheet of paper.</b> The note now has paper grain, ink, tape and a shadow. It rolls down when you show it. When you hide it, the tape is torn off and the sheet falls off the screen. With <i>Reduce Motion</i> on, it only fades.</li>
-<li><b>A new look.</b> A yellow note held by white tape is the new app icon, and a small one sits in the menu bar instead of the stop sign. The app icon follows the glass and tint settings in macOS 26 and newer.</li>
-<li><b>Yellow from the start.</b> New users get a yellow note. If you have the app already, your note keeps its colour.</li>
-<li><b>Long texts are larger.</b> They wrap to fill the paper.</li>
+<li><b>A settings window.</b> Everything is in one place, with the real note beside it. Point at a setting and white dots act it out: an eye, a moon, a battery, a padlock. It opens with <i>Settings…</i> or <i>Edit Note…</i> in the menu, and replaces the <i>Settings</i> submenu.</li>
+<li><b>New paper, new sheet.</b> Pick another paper in the settings, and the old note is torn off and a new one rolls down.</li>
+<li><b>A welcome tour.</b> New users write their note and try the shortcut before they need it. If you have the app already, it is in the <i>Help</i> menu.</li>
+<li><b>Buy me a coffee.</b> Hands Off stays free. If you want to say thanks, there is a page for it in the settings, and a coffee ring for your note.</li>
 </ul>]]></description>
-<enclosure url="https://github.com/benskaa/hands-off/releases/download/v1.4/Hands-Off.zip" length="4676575" type="application/octet-stream" sparkle:edSignature="gVulQkYPz24VTG20Tym6CkQgE9v4GfsLAY/+UheO/l/IbFGPxMSSu98epP8TNectqwY8+wTx3McV9+U2HVysDA=="/>
+<enclosure url="https://github.com/benskaa/hands-off/releases/download/v1.5/Hands-Off.zip" length="5303860" type="application/octet-stream" sparkle:edSignature="Ikq/KOucwOGdwaRn2xlQolvX9+nrfH2JJnAJYGNvfOHK0b/8OnS1G8UUP+F2Y23/O6ii3n9O6MyWfI82UptcAA=="/>
 </item>
 </channel>
 </rss>
