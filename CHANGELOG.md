@@ -2,7 +2,7 @@
 
 ## 1.4
 
-Not released yet.
+2026-12-28
 
 - **A real sheet of paper.** The note now has paper grain, ink, tape and a shadow. It rolls down when you show it. When you hide it, the tape is torn off and the sheet falls off the screen. With *Reduce Motion* on, it only fades.
 - **A new look.** A yellow note held by white tape is the new app icon, and a small one sits in the menu bar instead of the stop sign. The app icon follows the glass and tint settings in macOS 26 and newer.
