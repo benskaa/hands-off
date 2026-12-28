@@ -1,7 +1,9 @@
 import AppKit
 import Carbon.HIToolbox
+import Collaboration
 import IOKit.ps
 import IOKit.pwr_mgt
+import LocalAuthentication
 import ServiceManagement
 import Sparkle
 import SwiftUI
@@ -95,10 +97,14 @@ final class NoteModel: ObservableObject {
     /// The last text the user wrote, kept while a ready-made note is in use.
     private(set) var ownText: String? { didSet { defaults.set(ownText, forKey: "ownText") } }
 
-    /// Put a ready-made note up without losing the user's own words.
+    /// The last text put up by `use`, so that it is not mistaken for the user's own words.
+    private var lastUsed: String?
+
+    /// Put a ready-made note, or a text sent by a link, up without losing the user's own words.
     func use(_ ready: String) {
-        if !ReadyNote.isReadyMade(text) { ownText = text }
+        if !ReadyNote.isReadyMade(text) && text != lastUsed { ownText = text }
         text = ready
+        lastUsed = ready
     }
 }
 
@@ -116,11 +122,15 @@ enum ReadyNote {
     ]
     private static let backPrefix = "Back at\n"
 
-    /// "Back at 14:30", rounded up to the next five minutes.
-    static func back(in minutes: Int, from now: Date = Date()) -> String {
+    /// The time a "Back In" note names: rounded up to the next five minutes.
+    static func backTime(in minutes: Int, from now: Date = Date()) -> Date {
         let step = 300.0
-        let time = Date(timeIntervalSinceReferenceDate: ((now.timeIntervalSinceReferenceDate + Double(minutes) * 60) / step).rounded(.up) * step)
-        return backPrefix + time.formatted(date: .omitted, time: .shortened)
+        return Date(timeIntervalSinceReferenceDate: ((now.timeIntervalSinceReferenceDate + Double(minutes) * 60) / step).rounded(.up) * step)
+    }
+
+    /// "Back at 14:30"
+    static func back(at time: Date) -> String {
+        backPrefix + time.formatted(date: .omitted, time: .shortened)
     }
 
     static func isReadyMade(_ text: String) -> Bool {
@@ -131,6 +141,50 @@ enum ReadyNote {
     static func title(_ text: String) -> String {
         let line = text.split(separator: "\n").joined(separator: " ")
         return line.count > 40 ? line.prefix(39) + "…" : line
+    }
+}
+
+/// Reads the lengths of time that links and the menu use.
+enum Timing {
+    /// The choices in the "Show For" menu.
+    static let choices: [(title: String, minutes: Int)] = [
+        ("30 Minutes", 30), ("1 Hour", 60), ("2 Hours", 120), ("4 Hours", 240), ("8 Hours", 480),
+    ]
+    /// A timer longer than a week is almost certainly a typing mistake.
+    private static let longest = 7 * 24 * 60
+
+    /// "30m", "2h", "1h30m", or plain minutes such as "90". Nil if it makes no sense.
+    static func minutes(_ text: String) -> Int? {
+        let text = text.lowercased().trimmingCharacters(in: .whitespaces)
+        if let plain = Int(text) { return (1...longest).contains(plain) ? plain : nil }
+        var total = 0
+        var number = ""
+        var read = false
+        for character in text {
+            if character.isASCII && character.isNumber {
+                number.append(character)
+            } else if character == "h" || character == "m", let value = Int(number) {
+                total += character == "h" ? value * 60 : value
+                number = ""
+                read = true
+            } else {
+                return nil
+            }
+        }
+        return number.isEmpty && read && (1...longest).contains(total) ? total : nil
+    }
+
+    /// "14:30" on the 24-hour clock: the next time the clock shows it.
+    static func next(_ text: String, from now: Date = Date()) -> Date? {
+        let parts = text.split(separator: ":", omittingEmptySubsequences: false)
+        guard parts.count == 2, let hour = Int(parts[0]), let minute = Int(parts[1]),
+              (0..<24).contains(hour), (0..<60).contains(minute) else { return nil }
+        return Calendar.current.nextDate(after: now, matching: DateComponents(hour: hour, minute: minute, second: 0), matchingPolicy: .nextTime)
+    }
+
+    /// "16:30", with the day in front if it is not today.
+    static func describe(_ date: Date) -> String {
+        date.formatted(Date.FormatStyle(date: Calendar.current.isDateInToday(date) ? .omitted : .abbreviated, time: .shortened))
     }
 }
 
@@ -365,6 +419,10 @@ struct LockView: View {
     @ObservedObject var lock: LockModel
     let wallpaper: NSImage?
     let userName: String
+    /// The account picture, if macOS has one.
+    let avatar: NSImage?
+    /// Macs with Touch ID say so under the password field.
+    let touchID: Bool
     var submit: () -> Void
     /// Hidden way out that does not depend on the global shortcut: ⌥-click the clock.
     var exit: () -> Void
@@ -393,9 +451,12 @@ struct LockView: View {
                         .padding(.top, geo.size.height * 0.11)
                     Spacer(minLength: 0)
                     account(s)
-                        .padding(.bottom, geo.size.height * 0.12)
+                        .padding(.bottom, geo.size.height * 0.16)
                 }
                 .frame(maxWidth: .infinity)
+                powerButtons(s)
+                    .frame(maxHeight: .infinity, alignment: .bottom)
+                    .padding(.bottom, geo.size.height * 0.05)
             }
         }
         .ignoresSafeArea()
@@ -446,11 +507,17 @@ struct LockView: View {
     private func account(_ s: CGFloat) -> some View {
         VStack(spacing: 12 * s) {
             ZStack {
-                Circle().fill(LinearGradient(colors: [Color(white: 0.80), Color(white: 0.62)], startPoint: .top, endPoint: .bottom))
-                Image(systemName: "person.fill")
-                    .font(.system(size: 50 * s))
-                    .foregroundColor(.white.opacity(0.92))
-                    .offset(y: 9 * s)
+                if let avatar {
+                    Image(nsImage: avatar)
+                        .resizable()
+                        .scaledToFill()
+                } else {
+                    Circle().fill(LinearGradient(colors: [Color(white: 0.80), Color(white: 0.62)], startPoint: .top, endPoint: .bottom))
+                    Image(systemName: "person.fill")
+                        .font(.system(size: 50 * s))
+                        .foregroundColor(.white.opacity(0.92))
+                        .offset(y: 9 * s)
+                }
             }
             .frame(width: 84 * s, height: 84 * s)
             .clipShape(Circle())
@@ -461,8 +528,40 @@ struct LockView: View {
                 .shadow(color: .black.opacity(0.25), radius: 4)
 
             passwordField(s)
+
+            if touchID {
+                Text("Touch ID or Enter Password")
+                    .font(.system(size: 12 * s))
+                    .foregroundColor(.white.opacity(0.75))
+                    .shadow(color: .black.opacity(0.25), radius: 3)
+            }
         }
     }
+
+    /// Sleep, Restart and Shut Down, as on the real screen. They do nothing here.
+    private func powerButtons(_ s: CGFloat) -> some View {
+        HStack(spacing: 26 * s) {
+            ForEach(["Sleep", "Restart", "Shut Down"], id: \.self) { name in
+                Button(action: {}) {
+                    VStack(spacing: 6 * s) {
+                        Image(systemName: Self.symbols[name] ?? "power")
+                            .font(.system(size: 15 * s, weight: .semibold))
+                            .foregroundColor(.white)
+                            .frame(width: 38 * s, height: 38 * s)
+                            .background(Circle().fill(Color.white.opacity(0.22)))
+                        Text(name)
+                            .font(.system(size: 11 * s))
+                            .foregroundColor(.white.opacity(0.85))
+                    }
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(name)
+            }
+        }
+        .shadow(color: .black.opacity(0.2), radius: 3)
+    }
+
+    private static let symbols = ["Sleep": "moon.fill", "Restart": "arrow.clockwise", "Shut Down": "power"]
 
     private func passwordField(_ s: CGFloat) -> some View {
         ZStack {
@@ -720,6 +819,8 @@ final class Battery {
 struct EditorView: View {
     @ObservedObject var model: NoteModel
     @ObservedObject var hotKey: HotKey
+    /// A "Back In" note was picked: the app puts it up and starts the timer.
+    var back: (Int) -> Void
     var done: () -> Void
 
     var body: some View {
@@ -734,7 +835,7 @@ struct EditorView: View {
                     }
                     Menu("Back In") {
                         ForEach(ReadyNote.breaks, id: \.minutes) { item in
-                            Button(item.title) { model.use(ReadyNote.back(in: item.minutes)) }
+                            Button(item.title) { back(item.minutes) }
                         }
                     }
                     if let own = model.ownText {
@@ -916,6 +1017,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let battery = Battery()
     private var batteryGuard = UserDefaults.standard.bool(forKey: "batteryGuard")
     private var dimWhenIdle = UserDefaults.standard.bool(forKey: "dimWhenIdle")
+    /// When the note comes down by itself, if a timer is running.
+    private var hideAt = UserDefaults.standard.object(forKey: "hideAt") as? Date
+    private var hideTimer: Timer?
+    /// Set when a handsoff:// link has spoken, so that restoring the last state does not override it.
+    private var receivedLink = false
 
     // Fake login screen
     private let lock = LockModel()
@@ -962,11 +1068,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             return self.isVisible || self.editorWindow?.isVisible == true || self.reportWindow != nil
         }
 
+        NSWorkspace.shared.notificationCenter.addObserver(
+            self, selector: #selector(checkTimer), name: NSWorkspace.didWakeNotification, object: nil
+        )
+
         updateIcon()
-        // Show on first launch, afterwards remember the last state.
-        if UserDefaults.standard.object(forKey: "visible") as? Bool ?? true {
+        // Show on first launch, afterwards remember the last state. A timer that ran out while
+        // the app was closed has done its job: the note stays down.
+        var restore = UserDefaults.standard.object(forKey: "visible") as? Bool ?? true
+        if let hideAt, hideAt <= Date() {
+            setTimer(nil)
+            restore = false
+            UserDefaults.standard.set(false, forKey: "visible")
+        } else {
+            setTimer(hideAt)
+        }
+        if restore {
             // Give the status item a moment to get its place in the menu bar.
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { self.setVisible(true) }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
+                if !self.receivedLink { self.setVisible(true) }
+            }
         }
         // After the note, so that the updater knows whether it is showing.
         DispatchQueue.main.asyncAfter(deadline: .now() + 1) { self.updates.start() }
@@ -1005,6 +1126,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let toggle = NSMenuItem(title: (isVisible ? "Hide " : "Show ") + what, action: #selector(toggleNote), keyEquivalent: "")
         toggle.target = self
         menu.addItem(toggle)
+
+        if let hideAt {
+            let until = NSMenuItem(title: "Hides at " + Timing.describe(hideAt), action: nil, keyEquivalent: "")
+            until.indentationLevel = 1
+            menu.addItem(until)
+        }
+        let timer = NSMenuItem(title: "Show For", action: nil, keyEquivalent: "")
+        timer.submenu = timerMenu()
+        menu.addItem(timer)
 
         let ready = NSMenuItem(title: "Ready-Made Notes", action: nil, keyEquivalent: "")
         // Without a submenu the item is greyed out: the login screen has no text to choose.
@@ -1078,6 +1208,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(NSMenuItem(title: "Quit Hands Off", action: #selector(NSApplication.terminate(_:)), keyEquivalent: ""))
     }
 
+    private func timerMenu() -> NSMenu {
+        let menu = NSMenu()
+        for (title, minutes) in Timing.choices {
+            let item = NSMenuItem(title: title, action: #selector(startTimer), keyEquivalent: "")
+            item.target = self
+            item.representedObject = minutes
+            menu.addItem(item)
+        }
+        if hideAt != nil {
+            menu.addItem(.separator())
+            let cancel = NSMenuItem(title: "Keep Showing Until Hidden", action: #selector(cancelTimer), keyEquivalent: "")
+            cancel.target = self
+            menu.addItem(cancel)
+        }
+        return menu
+    }
+
     private func readyMenu() -> NSMenu {
         func item(_ title: String, _ action: Selector, _ value: Any, checked: Bool = false) -> NSMenuItem {
             let item = NSMenuItem(title: title, action: action, keyEquivalent: "")
@@ -1111,8 +1258,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc private func useBreak(_ sender: NSMenuItem) {
         guard let minutes = sender.representedObject as? Int else { return }
-        model.use(ReadyNote.back(in: minutes))
+        putUpBack(in: minutes, show: true)
+    }
+
+    @objc private func startTimer(_ sender: NSMenuItem) {
+        guard let minutes = sender.representedObject as? Int else { return }
+        setTimer(Date().addingTimeInterval(Double(minutes) * 60))
         if !isVisible { setVisible(true) }
+    }
+
+    @objc private func cancelTimer() {
+        setTimer(nil)
+    }
+
+    /// "Back at 14:30" goes up, and comes down again at 14:30. The editor only changes what is
+    /// showing already; the menu also shows the note.
+    fileprivate func putUpBack(in minutes: Int, show: Bool) {
+        let time = ReadyNote.backTime(in: minutes)
+        model.use(ReadyNote.back(at: time))
+        if isVisible || show { setTimer(time) }
+        if show && !isVisible { setVisible(true) }
     }
 
     private func updateIcon() {
@@ -1174,6 +1339,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 startHoverTracking()
             }
         } else {
+            setTimer(nil)
             model.shown = false
             hoverTimer?.invalidate()
             hoverTimer = nil
@@ -1316,11 +1482,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             lock: lock,
             wallpaper: wallpaper,
             userName: NSFullUserName(),
+            avatar: CBIdentity(name: NSUserName(), authority: CBIdentityAuthority.default())?.image,
+            touchID: Self.hasTouchID,
             submit: { [weak self] in self?.submitPassword() },
             exit: { [weak self] in self?.setVisible(false) }
         ))
         panel.setFrame(screen.frame, display: true)
         return panel
+    }
+
+    /// True on a Mac that has Touch ID with at least one finger set up.
+    private static var hasTouchID: Bool {
+        let context = LAContext()
+        var error: NSError?
+        return context.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: &error) && context.biometryType == .touchID
     }
 
     private func repositionLock() {
@@ -1426,7 +1601,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             // The note sits at status-bar level; keep the editor one above so it is never covered.
             window.level = NSWindow.Level(rawValue: NSWindow.Level.statusBar.rawValue + 1)
             window.contentView = NSHostingView(
-                rootView: EditorView(model: model, hotKey: hotKey) { [weak window] in window?.close() }
+                rootView: EditorView(model: model, hotKey: hotKey, back: { [weak self] in self?.putUpBack(in: $0, show: false) }) { [weak window] in window?.close() }
             )
             window.setContentSize(window.contentView!.fittingSize)
             window.center()
@@ -1443,6 +1618,73 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if !isVisible && !model.fakeLogin { setVisible(true) }
         NSApp.activate(ignoringOtherApps: true)
         editorWindow?.makeKeyAndOrderFront(nil)
+    }
+
+    // MARK: Timer
+
+    /// Take the note down at `date`, or stop the timer with nil. Hiding the note by hand stops it too.
+    private func setTimer(_ date: Date?) {
+        hideTimer?.invalidate()
+        hideTimer = nil
+        hideAt = date
+        if let date {
+            UserDefaults.standard.set(date, forKey: "hideAt")
+            let timer = Timer(fire: date, interval: 0, repeats: false) { [weak self] _ in self?.checkTimer() }
+            RunLoop.main.add(timer, forMode: .common)
+            hideTimer = timer
+        } else {
+            UserDefaults.standard.removeObject(forKey: "hideAt")
+        }
+    }
+
+    /// Also runs after the Mac wakes up, in case the time passed while it slept.
+    @objc private func checkTimer() {
+        guard let hideAt, hideAt <= Date() else { return }
+        setTimer(nil)
+        if isVisible { setVisible(false) }
+    }
+
+    // MARK: Links
+
+    /// `handsoff://show`, `handsoff://hide` and `handsoff://toggle`. `show` also takes `text`,
+    /// `style`, `ink`, `paper`, `mode` (note or login), and `for` (30m, 2h) or `until` (14:30).
+    func application(_ application: NSApplication, open urls: [URL]) {
+        urls.forEach(handle)
+    }
+
+    private func handle(_ url: URL) {
+        guard url.scheme?.lowercased() == "handsoff", let command = url.host?.lowercased() else { return }
+        receivedLink = true
+        let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
+        func value(_ name: String) -> String? { items.first { $0.name == name }?.value }
+
+        switch command {
+        case "hide":
+            if isVisible { setVisible(false) }
+        case "toggle":
+            toggleNote()
+        case "show":
+            var until: Date?
+            if let length = value("for") {
+                guard let minutes = Timing.minutes(length) else { return NSLog("Hands Off: cannot read for=%@", length) }
+                until = Date().addingTimeInterval(Double(minutes) * 60)
+            } else if let time = value("until") {
+                guard let date = Timing.next(time) else { return NSLog("Hands Off: cannot read until=%@", time) }
+                until = date
+            }
+            switch value("mode")?.lowercased() {
+            case "login" where !model.fakeLogin, "note" where model.fakeLogin: toggleFakeLogin()
+            default: break
+            }
+            if let text = value("text"), !text.isEmpty { model.use(text.replacingOccurrences(of: "\\n", with: "\n")) }
+            if let style = FontStyle.all.first(where: { $0.id.lowercased() == value("style")?.lowercased() }) { model.styleName = style.id }
+            if let ink = InkColor.all.first(where: { $0.id.lowercased() == value("ink")?.lowercased() }) { model.inkName = ink.id }
+            if let paper = PaperColor.all.first(where: { $0.id.lowercased() == value("paper")?.lowercased() }) { model.colorName = paper.id }
+            if let until { setTimer(until) }
+            if !isVisible { setVisible(true) }
+        default:
+            NSLog("Hands Off: unknown link command %@", command)
+        }
     }
 
     // MARK: Keep awake

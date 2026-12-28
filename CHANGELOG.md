@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.3
+
+2026-12-28
+
+- **Show For.** Put the note up for 30 minutes to 8 hours, and it comes down by itself. The menu says when. *Back In* notes now come down at the time they name.
+- **Links.** `open "handsoff://show?text=Rendering&for=2h"` shows, hides or toggles the note from a script, an agent or Shortcuts. The README lists everything a link can set.
+- **Homebrew.** `brew install --cask benskaa/tap/hands-off`.
+- **A better fake login screen.** It shows your account picture, *Touch ID or Enter Password* on Macs with Touch ID, and Sleep, Restart and Shut Down buttons. The buttons do nothing.
+- **Fix.** The menu bar and Dock no longer show faintly through the fake login screen. Thanks to wiltrus.
+
 ## 1.2
 
 2026-12-27

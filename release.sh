@@ -43,4 +43,12 @@ cp build/appcast.xml docs/appcast.xml
 git add docs/appcast.xml
 git commit -m "Update feed: $VERSION"
 git push
+# The Homebrew tap, if it is next to this repo.
+TAP=../homebrew-tap
+if [[ -f $TAP/Casks/hands-off.rb ]]; then
+  SHA="$(shasum -a 256 "$ZIP" | cut -d' ' -f1)"
+  sed -i '' -e "s/^  version \".*\"/  version \"$VERSION\"/" -e "s/^  sha256 \".*\"/  sha256 \"$SHA\"/" $TAP/Casks/hands-off.rb
+  git -C $TAP add -A
+  git -C $TAP commit -qm "Hands Off $VERSION" && git -C $TAP push -q || echo "The tap was not updated. Do it by hand."
+fi
 echo "Released $VERSION. Installed copies get it within a day."

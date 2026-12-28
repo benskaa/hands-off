@@ -16,9 +16,11 @@ Your AI agents, builds and renders can work without you. They only need a Mac th
 
 - **A note on every screen.** It drops down from the top of each display. Clicks go through it, and it fades while the pointer is over it, so you can still use what is underneath.
 - **Stays awake.** While the note is up, the display does not sleep, the screen saver does not start and the Mac does not lock itself for being idle. Your agents keep running.
+- **A timer.** *Show For* puts the note up for 30 minutes to 8 hours, and takes it down by itself. A *Back In* note comes down at the time it names.
 - **One shortcut.** <kbd>⌃</kbd><kbd>⌥</kbd><kbd>⌘</kbd><kbd>H</kbd> shows and hides it from any app. You can record another one.
 - **Your words.** Write your own text, or pick a ready-made note such as *Agents at work* or *Back at 14:30*. Your own text is kept. Choose from three handwriting styles, four ink colours and six papers.
 - **Fake login screen.** For people who don't read notes. See below.
+- **Links for scripts and agents.** `handsoff://show` and friends. See below.
 - **Dark screen, if you want it.** *Dim Screen After a Minute* darkens everything except the note when nobody touches the Mac. Any touch brings the light back.
 - **Battery guard, if you want it.** *But Not Below 20% Battery* lets a MacBook sleep before it runs flat.
 - **Opens at login**, if you want it to, and remembers whether the note was up.
@@ -27,9 +29,38 @@ Your AI agents, builds and renders can work without you. They only need a Mac th
 
 <img src="media/editor.png" width="360" alt="The editor: note text, style, ink, paper and shortcut">
 
+### Control it from a script
+
+Hands Off answers to `handsoff://` links, so a script, an agent or a Shortcut can put the note up before a long job and take it down after.
+
+```bash
+open -g "handsoff://show?text=Rendering.%0ADo%20not%20touch&for=2h"
+open -g "handsoff://hide"
+```
+
+| Link | What it does |
+|---|---|
+| `handsoff://show` | Shows the note, or the fake login screen if that is on. Takes the options below. |
+| `handsoff://hide` | Takes it down. |
+| `handsoff://toggle` | Does the opposite of what it is doing now. |
+
+Options for `show`, all optional:
+
+| Option | Example | |
+|---|---|---|
+| `text` | `text=Back%20soon` | The words on the note. `%0A` makes a new line. |
+| `for` | `for=30m`, `for=2h`, `for=1h30m` | Comes down after this long. |
+| `until` | `until=14:30` | Comes down at this time, on the 24-hour clock. |
+| `style` | `style=Sloppy` | `Regular`, `Bold` or `Sloppy`. |
+| `ink` | `ink=Red` | `Blue`, `Black`, `Red` or `Green`. |
+| `paper` | `paper=Yellow` | `White`, `Yellow`, `Pink`, `Green`, `Blue` or `Orange`. |
+| `mode` | `mode=login` | `note` or `login`. |
+
+What you send is kept, like what you type in the editor. A link it cannot read, such as `for=soon`, does nothing. Use `-g` with `open` so the app does not jump to the front. Any program on your Mac can send these links, so they are no lock. They are a convenience.
+
 ### Fake login screen
 
-Turn on **Fake Login Screen Instead of Note**, and Hands Off covers every display with a lookalike of the macOS lock screen: your own wallpaper blurred, the clock, your name and a password field. It catches the keyboard and mouse, so nothing reaches your apps. Every password is wrong.
+Turn on **Fake Login Screen Instead of Note**, and Hands Off covers every display with a lookalike of the macOS lock screen: your own wallpaper blurred, the clock, your account picture and name, a password field and the Sleep, Restart and Shut Down buttons. On a Mac with Touch ID it also says *Touch ID or Enter Password*. The buttons do nothing. It catches the keyboard and mouse, so nothing reaches your apps. Every password is wrong.
 
 ![The fake login screen, with a clock and a password field](media/login.png)
 
@@ -43,6 +74,10 @@ If somebody tried, a small note tells you when you come back: how many passwords
 > This stops pranks, not thieves. The Mac is **not** locked. When it matters, lock it for real with <kbd>⌃</kbd><kbd>⌘</kbd><kbd>Q</kbd>.
 
 ## Install
+
+**With Homebrew:** `brew install --cask benskaa/tap/hands-off`. This skips the steps below. Homebrew installs the same zip as the release, and the cask lifts the macOS block for you.
+
+**By hand:**
 
 1. Download `Hands-Off.zip` from the [latest release](../../releases/latest) and unzip it.
 2. Move **Hands Off** to your **Applications** folder.
@@ -94,7 +129,7 @@ Choose **Help → Report a Bug…** in the menu. It opens a form with your app a
 |---|---|
 | `Sources/main.swift` | The whole app |
 | `build.sh` | Builds a universal app into `build/`. Downloads [Sparkle](https://sparkle-project.org), the updater, the first time. |
-| `release.sh` | Publishes a new version and tells installed copies about it |
+| `release.sh` | Publishes a new version, tells installed copies about it and updates the [Homebrew tap](https://github.com/benskaa/homebrew-tap) |
 | `Tools/make_icon.swift` | Draws the app icon |
 | `site/` | The [web page](https://benskaa.github.io/hands-off/): the film's 3D scenes, live, moved by scrolling. `site/build.sh` builds it into `docs/`. |
 | `docs/` | The built web page, the film and the update feed |
