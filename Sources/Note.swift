@@ -206,7 +206,10 @@ final class NoteView: NSView, MTKViewDelegate {
         if case .showing = next { up = true } else { up = false }
         phase = up ? .resting : .hiding(from: nil)
         time = Motion.ripped
-        if up { refresh() }
+        if up {
+            refreshPaper() // the new paper, or a preview would think it still has to change it
+            refresh()
+        }
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         still.isHidden = false

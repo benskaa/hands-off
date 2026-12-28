@@ -898,6 +898,17 @@ final class NotePanel: NSPanel {
     var note: NoteView!
 }
 
+/// The settings and the tour. Says when it closes.
+final class StageWindow: NSWindow {
+    var closed: () -> Void = {}
+
+    override func close() {
+        super.close()
+        closed()
+        closed = {}
+    }
+}
+
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let model = NoteModel()
     private var statusItem: NSStatusItem!
@@ -1541,7 +1552,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     /// Both windows are black from edge to edge. They are thrown away when they close, so the dots
     /// cost nothing after that.
     private func makeWindow<Content: View>(_ title: String, _ view: Content, closed: @escaping () -> Void) -> NSWindow {
-        let window = NSWindow(contentRect: NSRect(origin: .zero, size: Look.size), styleMask: [.titled, .closable, .miniaturizable, .fullSizeContentView], backing: .buffered, defer: false)
+        let window = StageWindow(contentRect: NSRect(origin: .zero, size: Look.size), styleMask: [.titled, .closable, .miniaturizable, .fullSizeContentView], backing: .buffered, defer: false)
         window.title = title
         window.titleVisibility = .hidden
         window.titlebarAppearsTransparent = true
@@ -1554,9 +1565,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         window.contentView = host
         window.setContentSize(Look.size)
         window.center()
-        var token: NSObjectProtocol?
-        token = NotificationCenter.default.addObserver(forName: NSWindow.willCloseNotification, object: window, queue: .main) { [weak self, weak window] _ in
-            if let token { NotificationCenter.default.removeObserver(token) }
+        window.closed = { [weak self, weak window] in
             if self?.hotKey.recording == true { self?.hotKey.stopRecording() }
             // Let it finish closing first.
             DispatchQueue.main.async {

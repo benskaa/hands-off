@@ -256,12 +256,15 @@ struct NoteControls: View {
                 .foregroundColor(Look.grey)
             }
             group("Handwriting") {
+                let size = nameSize
                 HStack(spacing: 6) {
                     ForEach(FontStyle.all) { style in
                         let on = model.styleName == style.id
                         Button { model.styleName = style.id } label: {
                             Text.handwritten(style.id)
-                                .font(.custom(style.resolvedName, size: style.id == "Sloppy" ? 29 : 25))
+                                .font(.custom(style.resolvedName, size: style.id == "Sloppy" ? size * 1.16 : size))
+                                .lineLimit(1)
+                                .fixedSize()
                                 .foregroundColor(on ? .white : Look.grey)
                                 .frame(height: 32)
                                 .overlay(alignment: .bottom) { Rectangle().fill(on ? Color.white : .clear).frame(height: 1) }
@@ -290,6 +293,15 @@ struct NoteControls: View {
                 }
             }
         }
+    }
+
+    /// The names are written in their own handwriting, and some fonts are a lot wider than others.
+    private var nameSize: CGFloat {
+        let wide = FontStyle.all.reduce(CGFloat(0)) { sum, style in
+            let font = NSFont(name: style.resolvedName, size: style.id == "Sloppy" ? 29 : 25) ?? .systemFont(ofSize: 25)
+            return sum + (".\(style.id)." as NSString).size(withAttributes: [.font: font]).width
+        }
+        return 25 * min(1, 228 / wide) // the column without the label and the gaps
     }
 
     private func group<Content: View>(_ title: String, @ViewBuilder _ content: () -> Content) -> some View {
