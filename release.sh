@@ -22,6 +22,8 @@ if [[ "$(plist 'Print :CFBundleShortVersionString')" != "$VERSION" ]]; then
 fi
 
 ./build.sh
+DMG=build/Hands-Off.dmg   # for people; the updater and Homebrew use the zip
+Tools/dmg/make.sh "build/Hands Off.app" "$DMG"
 ZIP=build/Hands-Off.zip
 rm -f "$ZIP"
 ditto -c -k --keepParent "build/Hands Off.app" "$ZIP"
@@ -36,7 +38,7 @@ git add -A
 git diff --cached --quiet || git commit -m "Hands Off $VERSION"
 git push
 awk -v h="## $VERSION" '$0 == h { on = 1; next } /^## / { on = 0 } on' CHANGELOG.md > build/notes.md
-gh release create "v$VERSION" "$ZIP" --target "$(git rev-parse HEAD)" --title "Hands Off $VERSION" --notes-file build/notes.md
+gh release create "v$VERSION" "$DMG" "$ZIP" --target "$(git rev-parse HEAD)" --title "Hands Off $VERSION" --notes-file build/notes.md
 
 # Last, so that no installed copy hears about a version it cannot download yet.
 cp build/appcast.xml docs/appcast.xml

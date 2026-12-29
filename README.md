@@ -86,12 +86,12 @@ If somebody tried, a small note tells you when you come back: how many passwords
 
 ## Install
 
-**With Homebrew:** `brew install --cask benskaa/tap/hands-off`. This skips the steps below. Homebrew installs the same zip as the release, and the cask lifts the macOS block for you.
+**With Homebrew:** `brew install --cask benskaa/tap/hands-off`. This skips the steps below. Homebrew installs the zip from the release, and the cask lifts the macOS block for you.
 
 **By hand:**
 
-1. Download `Hands-Off.zip` from the [latest release](../../releases/latest) and unzip it.
-2. Move **Hands Off** to your **Applications** folder.
+1. Download [Hands-Off.dmg](../../releases/latest/download/Hands-Off.dmg) and open it.
+2. Drag **Hands Off** to the **Applications** folder beside it.
 3. Open it. macOS stops it the first time, because the app is not notarized by Apple. Click **Done**.
 4. Go to **System Settings → Privacy & Security**, scroll down and click **Open Anyway**. You only do this once.
 
@@ -152,6 +152,7 @@ Hands Off is free, and nothing in it is locked. If it saved your evening, you ca
 | `Dots/hand.bin` | The hand from the film as points, made from the web page's hand by `Tools/hand_points.py` |
 | `build.sh` | Builds a universal app into `build/`. Downloads [Sparkle](https://sparkle-project.org), the updater, the first time. |
 | `release.sh` | Publishes a new version, tells installed copies about it and updates the [Homebrew tap](https://github.com/benskaa/homebrew-tap) |
+| `Tools/dmg/` | Makes the disk image that people download: the picture, the icon places and the image itself |
 | `AppIcon.icon/` | The app icon in layers, for macOS 26 and newer. `Icon/Assets.car` is the compiled version. The *App icon* workflow makes it, so you do not need Xcode. |
 | `Tools/make_icon.swift` | Draws the app icon for older versions of macOS |
 | `Tools/note_demo.swift` | Makes pictures and films of the note without the app |
