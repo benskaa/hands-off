@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.6
+
+2026-12-30
+
+- **Six wallpapers.** The hand, the note and the city of agents from the film, made again as still pictures for displays up to 6K. They are in the settings, under *Wallpaper*, and each one is downloaded only when you ask for it.
+- The tabs in the settings are now Note, Behaviour, App, Wallpaper and Support. *Support* is the old *Coffee*.
+
 ## 1.5
 
 2026-12-28

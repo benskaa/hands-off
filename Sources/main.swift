@@ -1509,7 +1509,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc private func editNote() { openSettings(.note) }
     @objc private func showSettings() { openSettings(page.tab) }
-    @objc private func showCoffee() { openSettings(.coffee) }
+    @objc private func showCoffee() { openSettings(.support) }
 
     private func openSettings(_ tab: SettingsPage.Tab) {
         page.tab = tab

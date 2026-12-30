@@ -336,7 +336,7 @@ struct NoteControls: View {
 // MARK: - The settings window
 
 final class SettingsPage: ObservableObject {
-    enum Tab: String, CaseIterable { case note = "Note", behaviour = "Behaviour", app = "App", coffee = "Coffee" }
+    enum Tab: String, CaseIterable { case note = "Note", behaviour = "Behaviour", app = "App", wallpaper = "Wallpaper", support = "Support" }
     @Published var tab = Tab.note
 }
 
@@ -346,27 +346,30 @@ struct SettingsView: View {
     @ObservedObject var hotKey: HotKey
     @ObservedObject var options: Options
     let actions: Actions
+    @StateObject private var shelf = WallpaperShelf()
     /// The setting under the pointer.
     @State private var subject: Subject?
 
     private var resting: Subject {
         switch page.tab {
         case .note: return .wall
-        case .behaviour, .app: return .hand
-        case .coffee: return .cup
+        case .behaviour, .app, .wallpaper: return .hand
+        case .support: return .cup
         }
     }
 
     var body: some View {
         ZStack(alignment: .topLeading) {
             Dots(subject: subject ?? resting, middle: Look.middle)
+            if page.tab == .wallpaper { WallpaperBackdrop(shelf: shelf).transition(.opacity) }
             VStack(alignment: .leading, spacing: 0) {
                 tabs.padding(.bottom, 26)
                 switch page.tab {
                 case .note: NoteControls(model: model, back: actions.putUpBack)
                 case .behaviour: behaviour
+                case .wallpaper: WallpaperPage(shelf: shelf)
                 case .app: about
-                case .coffee: CoffeePage(model: model)
+                case .support: CoffeePage(model: model)
                 }
                 Spacer(minLength: 0)
             }
@@ -390,12 +393,13 @@ struct SettingsView: View {
     }
 
     private var tabs: some View {
-        HStack(spacing: 22) {
-            ForEach(SettingsPage.Tab.allCases.filter { $0 != .coffee || Coffee.page != nil }, id: \.self) { tab in
+        HStack(spacing: 13) {
+            ForEach(SettingsPage.Tab.allCases.filter { $0 != .support || Coffee.page != nil }, id: \.self) { tab in
                 let on = page.tab == tab
                 Button { page.tab = tab } label: {
                     Text(tab.rawValue)
-                        .font(Look.font(22))
+                        .font(Look.font(20))
+                        .fixedSize()
                         .foregroundColor(on ? .white : Look.grey)
                         .contentShape(Rectangle())
                 }

@@ -28,9 +28,10 @@ Or with [Homebrew](https://brew.sh): `brew install --cask benskaa/tap/hands-off`
 - **Links for scripts and agents.** `handsoff://show` and friends. See below.
 - **Dark screen, if you want it.** *Dim the screen* darkens everything except the note when nobody touches the Mac. Any touch brings the light back.
 - **Battery guard, if you want it.** *Save the last 20%* lets a MacBook sleep before it runs flat.
+- **Six wallpapers.** The hand, the note and the agents, made for the app. Look at them under *Wallpaper* in the settings, and download the ones you like at 6016 × 3760.
 - **Opens at login**, if you want it to, and remembers whether the note was up.
 - **Updates itself.** New versions install in the background, but never while the note or the fake login screen is up.
-- **Small and private.** No account and no special permissions. The only thing it goes online for is to look for updates on GitHub, and you can turn that off.
+- **Small and private.** No account and no special permissions. It goes online to look for updates on GitHub, which you can turn off, and to download a wallpaper when you ask for one.
 
 ### Settings
 
@@ -120,7 +121,7 @@ The [changelog](CHANGELOG.md) says what is new. Version 1.0 has no updater, so i
 
 ### Uninstall
 
-Turn off **Open at login** in the settings, choose **Quit Hands Off**, and move the app to the Trash. To remove the settings too, run `defaults delete local.handsoff.note`.
+Turn off **Open at login** in the settings, choose **Quit Hands Off**, and move the app to the Trash. To remove the settings too, run `defaults delete local.handsoff.note`. Wallpapers you have downloaded are in `~/Library/Application Support/Hands Off`.
 
 ## Good to know
 
@@ -149,6 +150,8 @@ Hands Off is free, and nothing in it is locked. If it saved your evening, you ca
 | `Sources/Note.swift` | The note on a display. It is drawn live while it moves, and is a still picture while it hangs. |
 | `Sources/Paper.swift` | The sheet of paper in 3D: how it bends, falls and catches the light, drawn with Metal |
 | `Paper/` | Light, tape, shadow and resting shape, made in [Blender](https://www.blender.org) by `Tools/paper.py` and packed by `Tools/pack_paper.py` |
+| `Sources/Wallpapers.swift` | The wallpapers page in the settings, and the downloads |
+| `Wallpapers/` | Small previews of the six wallpapers. The full pictures are in the release [wallpapers](../../releases/tag/wallpapers). Like the film, they are not part of the MIT licence. |
 | `Dots/hand.bin` | The hand from the film as points, made from the web page's hand by `Tools/hand_points.py` |
 | `build.sh` | Builds a universal app into `build/`. Downloads [Sparkle](https://sparkle-project.org), the updater, the first time. |
 | `release.sh` | Publishes a new version, tells installed copies about it and updates the [Homebrew tap](https://github.com/benskaa/homebrew-tap) |
@@ -163,4 +166,4 @@ The handwriting in the film is Biro Script Plus by [ingoFonts](http://www.ingofo
 
 ## Licence
 
-The code is under the [MIT licence](LICENSE): use it, change it and share it, as long as you keep the copyright notice. The fonts have their own licence, in `Fonts/`, and so does Sparkle (also MIT). The web page uses the font Overused Grotesk (SIL Open Font License). The film itself is not part of the MIT licence.
+The code is under the [MIT licence](LICENSE): use it, change it and share it, as long as you keep the copyright notice. The fonts have their own licence, in `Fonts/`, and so does Sparkle (also MIT). The web page uses the font Overused Grotesk (SIL Open Font License). The film and the wallpapers are not part of the MIT licence.

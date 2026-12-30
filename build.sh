@@ -35,6 +35,8 @@ mkdir -p "$APP/Contents/Resources"
 cp Fonts/* AppIcon.icns Icon/Assets.car Dots/hand.bin "$APP/Contents/Resources/"
 # The light, tape and shadow of the paper, made by Tools/paper.py.
 ditto Paper "$APP/Contents/Resources/Paper"
+# Small previews. The app downloads the full pictures.
+ditto Wallpapers "$APP/Contents/Resources/Wallpapers"
 cp "$CACHE/LICENSE" "$APP/Contents/Resources/Sparkle-LICENSE.txt"
 mkdir -p "$APP/Contents/Frameworks"
 ditto "$CACHE/Sparkle.framework" "$APP/Contents/Frameworks/Sparkle.framework"
