@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.6.1
+
+2026-12-30
+
+- **Smoother wallpapers.** The dark glow in the pictures had visible steps, most of all in *Reach*. All six are made again without them. If you use one already, download it once more.
+
 ## 1.6
 
 2026-12-30

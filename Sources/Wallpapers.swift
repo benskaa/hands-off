@@ -12,18 +12,19 @@ struct Wallpaper: Identifiable, Equatable {
     let sha256: String
 
     static let all = [
-        Wallpaper(id: "Almost", line: "One finger. One note. No contact.", bytes: 2_104_387, sha256: "9a78a537f7b192d738b2d0190632dc2c2055a16b4f928d653437553a53961316"),
-        Wallpaper(id: "Reach", line: "Somebody saw your keyboard.", bytes: 1_030_501, sha256: "e3f014f208f67f665c29bbe71f0fb0c25d6634dc40168899bc1fd7457f212c74"),
-        Wallpaper(id: "Monument", line: "Visible from space, and from the kitchen.", bytes: 3_109_513, sha256: "316cb309e001588517a5ebe5d562dec8ba979debb5d28224be09c75653f58058"),
-        Wallpaper(id: "Night Shift", line: "Your agents, at work. Every window is one of them.", bytes: 3_961_747, sha256: "01a9afaefef8b70578eb2f6d44eb176e5c04b76e20f088e1a1259165d8df2b2f"),
-        Wallpaper(id: "Agents", line: "All of them, from far away.", bytes: 5_283_642, sha256: "09d2aeaf30443d8f67c338f81c08e2ff6f2c12f18544896a587e05a42745cd67"),
-        Wallpaper(id: "Note", line: "Paper, tape, wall.", bytes: 2_258_490, sha256: "63238470b0ce8174a1487328b5ffd765c02a3423db20d37575bab77f0afb1663"),
+        Wallpaper(id: "Almost", line: "One finger. One note. No contact.", bytes: 5_492_234, sha256: "1c31cbd08f44e310b2f3b53dc2b996bea4c0cf812377c3f915448ad26f2a4be1"),
+        Wallpaper(id: "Reach", line: "Somebody saw your keyboard.", bytes: 2_256_601, sha256: "819c51741f9255d09ae830382f67ad48e8ab48fbf54e84b5c293ba97d39b99e2"),
+        Wallpaper(id: "Monument", line: "Visible from space, and from the kitchen.", bytes: 6_204_154, sha256: "fdf1c4a9249b33c139a262689908ed50e31cb295dee5ab91329514110274ecf1"),
+        Wallpaper(id: "Night Shift", line: "Your agents, at work. Every window is one of them.", bytes: 7_173_741, sha256: "08b0522674a35218db2fc0ac0a8a3068da18a1763b36b505870d7617d1fbd37d"),
+        Wallpaper(id: "Agents", line: "All of them, from far away.", bytes: 8_722_770, sha256: "f7c8fa78a9ba110da1596079ee716acf41c1d7925bf6f6bc67b830b2be65118a"),
+        Wallpaper(id: "Note", line: "Paper, tape, wall.", bytes: 6_807_165, sha256: "e5d917df9208690bcbd496c7e1ca26bbae42ee31ac0913a5489cf2a2d5e73b12"),
     ]
     static let source = URL(string: "https://github.com/benskaa/hands-off/releases/download/wallpapers/")!
     /// macOS reads the file again after every restart, so it is kept outside the app.
     static let folder = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Hands Off/Wallpapers")
 
-    private var fileName: String { id.replacingOccurrences(of: " ", with: "-") + ".heic" }
+    /// -2: the second set of pictures. Version 1.6 uses the first.
+    private var fileName: String { id.replacingOccurrences(of: " ", with: "-") + "-2.heic" }
     var remote: URL { Self.source.appendingPathComponent(fileName) }
     var file: URL { Self.folder.appendingPathComponent(fileName) }
     var isHere: Bool { FileManager.default.fileExists(atPath: file.path) }
