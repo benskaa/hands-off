@@ -3,19 +3,17 @@
 <channel>
 <title>Hands Off</title>
 <item>
-<title>1.5</title>
-<pubDate>Mon, 28 Dec 2026 22:07:29 GMT</pubDate>
-<sparkle:version>6</sparkle:version>
-<sparkle:shortVersionString>1.5</sparkle:shortVersionString>
+<title>1.6</title>
+<pubDate>Wed, 30 Dec 2026 09:28:28 GMT</pubDate>
+<sparkle:version>7</sparkle:version>
+<sparkle:shortVersionString>1.6</sparkle:shortVersionString>
 <sparkle:minimumSystemVersion>13.0</sparkle:minimumSystemVersion>
 <sparkle:fullReleaseNotesLink>https://github.com/benskaa/hands-off/blob/main/CHANGELOG.md</sparkle:fullReleaseNotesLink>
 <description><![CDATA[<ul>
-<li><b>A settings window.</b> Everything is in one place, with the real note beside it. Point at a setting and white dots act it out: an eye, a moon, a battery, a padlock. It opens with <i>Settings…</i> or <i>Edit Note…</i> in the menu, and replaces the <i>Settings</i> submenu.</li>
-<li><b>New paper, new sheet.</b> Pick another paper in the settings, and the old note is torn off and a new one rolls down.</li>
-<li><b>A welcome tour.</b> New users write their note and try the shortcut before they need it. If you have the app already, it is in the <i>Help</i> menu.</li>
-<li><b>Buy me a coffee.</b> Hands Off stays free. If you want to say thanks, there is a page for it in the settings, and a coffee ring for your note.</li>
+<li><b>Six wallpapers.</b> The hand, the note and the city of agents from the film, made again as still pictures for displays up to 6K. They are in the settings, under <i>Wallpaper</i>, and each one is downloaded only when you ask for it.</li>
+<li>The tabs in the settings are now Note, Behaviour, App, Wallpaper and Support. <i>Support</i> is the old <i>Coffee</i>.</li>
 </ul>]]></description>
-<enclosure url="https://github.com/benskaa/hands-off/releases/download/v1.5/Hands-Off.zip" length="5303860" type="application/octet-stream" sparkle:edSignature="Ikq/KOucwOGdwaRn2xlQolvX9+nrfH2JJnAJYGNvfOHK0b/8OnS1G8UUP+F2Y23/O6ii3n9O6MyWfI82UptcAA=="/>
+<enclosure url="https://github.com/benskaa/hands-off/releases/download/v1.6/Hands-Off.zip" length="8029789" type="application/octet-stream" sparkle:edSignature="79PrmTYWtoiB0AyIy7l5y93AeRnK2D6u26JL4dhlHP+xxPT+rRZocQGNiDBnjoVwCzeGTfMR2EV6y5nsAHL6DQ=="/>
 </item>
 </channel>
 </rss>
