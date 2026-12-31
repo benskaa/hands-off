@@ -3,17 +3,16 @@
 <channel>
 <title>Hands Off</title>
 <item>
-<title>1.6</title>
-<pubDate>Wed, 30 Dec 2026 09:28:28 GMT</pubDate>
-<sparkle:version>7</sparkle:version>
-<sparkle:shortVersionString>1.6</sparkle:shortVersionString>
+<title>1.6.1</title>
+<pubDate>Thu, 31 Dec 2026 10:10:05 GMT</pubDate>
+<sparkle:version>8</sparkle:version>
+<sparkle:shortVersionString>1.6.1</sparkle:shortVersionString>
 <sparkle:minimumSystemVersion>13.0</sparkle:minimumSystemVersion>
 <sparkle:fullReleaseNotesLink>https://github.com/benskaa/hands-off/blob/main/CHANGELOG.md</sparkle:fullReleaseNotesLink>
 <description><![CDATA[<ul>
-<li><b>Six wallpapers.</b> The hand, the note and the city of agents from the film, made again as still pictures for displays up to 6K. They are in the settings, under <i>Wallpaper</i>, and each one is downloaded only when you ask for it.</li>
-<li>The tabs in the settings are now Note, Behaviour, App, Wallpaper and Support. <i>Support</i> is the old <i>Coffee</i>.</li>
+<li><b>Smoother wallpapers.</b> The dark glow in the pictures had visible steps, most of all in <i>Reach</i>. All six are made again without them. If you use one already, download it once more.</li>
 </ul>]]></description>
-<enclosure url="https://github.com/benskaa/hands-off/releases/download/v1.6/Hands-Off.zip" length="8029789" type="application/octet-stream" sparkle:edSignature="79PrmTYWtoiB0AyIy7l5y93AeRnK2D6u26JL4dhlHP+xxPT+rRZocQGNiDBnjoVwCzeGTfMR2EV6y5nsAHL6DQ=="/>
+<enclosure url="https://github.com/benskaa/hands-off/releases/download/v1.6.1/Hands-Off.zip" length="8526251" type="application/octet-stream" sparkle:edSignature="huTh5wgIBMe0gVZF8d2YKMHjUZj27BMvPpJVc8tNcvg7VD9X6K7Uimp2EFWvDEhpIYKJYTL5Ra7g7JAFc5OSDg=="/>
 </item>
 </channel>
 </rss>
